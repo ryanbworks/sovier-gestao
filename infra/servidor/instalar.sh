@@ -5,10 +5,10 @@ ENDERECO="$1"
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LITESTREAM=0.5.21
 LITESTREAM_SHA256=af7f16bf7d5783e464c4d52375c46081ad0b91dd69430f2defeae30fb96c26fd
-export DEBIAN_FRONTEND=noninteractive
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends ca-certificates curl gnupg rsync sqlite3 unattended-upgrades >/dev/null
+apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl gnupg python3 rsync sqlite3 unattended-upgrades >/dev/null
 
 if ! command -v node >/dev/null; then
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
