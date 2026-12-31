@@ -1,0 +1,10 @@
+# Copia cada mudança do banco para o outro disco, em segundos. Dá para voltar a qualquer hora dos últimos 30 dias.
+dbs:
+  - path: /var/lib/sovier/sovier.db
+    replica:
+      type: file
+      path: /backup/banco
+
+snapshot:
+  interval: 24h
+  retention: 720h

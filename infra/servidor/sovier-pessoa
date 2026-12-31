@@ -1,0 +1,8 @@
+#!/bin/bash
+# Cadastra uma pessoa ou troca a senha e o PIN dela.
+set -euo pipefail
+cd /opt/sovier/atual
+set -a
+# shellcheck source=/dev/null
+source /etc/sovier/env
+exec setpriv --reuid=sovier --regid=sovier --init-groups env HOME=/tmp node --import tsx scripts/pessoa.ts

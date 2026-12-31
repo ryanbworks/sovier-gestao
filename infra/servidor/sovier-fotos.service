@@ -1,0 +1,8 @@
+[Unit]
+Description=Copia as fotos do Sovier para o backup
+
+[Service]
+Type=oneshot
+User=sovier
+UMask=0077
+ExecStart=/usr/local/bin/sovier-fotos

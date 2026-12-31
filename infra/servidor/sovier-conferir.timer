@@ -1,0 +1,9 @@
+[Unit]
+Description=Confere o backup do Sovier todo dia
+
+[Timer]
+OnCalendar=*-*-* 05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

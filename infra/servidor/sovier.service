@@ -1,0 +1,26 @@
+[Unit]
+Description=Sovier Gestão
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=sovier
+Group=sovier
+WorkingDirectory=/opt/sovier/atual
+EnvironmentFile=/etc/sovier/env
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 MALLOC_ARENA_MAX=2
+ExecStartPre=/usr/bin/node --import tsx scripts/migrar.ts
+ExecStart=/usr/bin/node node_modules/next/dist/bin/next start -p 3000
+Restart=always
+RestartSec=3
+UMask=0077
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/sovier
+
+[Install]
+WantedBy=multi-user.target

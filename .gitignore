@@ -51,3 +51,6 @@ next-env.d.ts
 
 # copiado por scripts/copiar-leitor.mjs
 /public/leitor/
+
+# endereços do servidor
+/infra/config.env

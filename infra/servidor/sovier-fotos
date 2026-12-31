@@ -1,0 +1,5 @@
+#!/bin/bash
+# Copia as fotos novas para o outro disco. Nunca apaga nada de lá.
+set -euo pipefail
+[ -d /var/lib/sovier/fotos ] || exit 0
+rsync -a --ignore-existing /var/lib/sovier/fotos/ /backup/fotos/

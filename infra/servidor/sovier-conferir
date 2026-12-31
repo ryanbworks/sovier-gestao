@@ -1,0 +1,28 @@
+#!/bin/bash
+# Restaura o backup em uma pasta temporária e compara com o sistema. Prova que ele serve.
+set -euo pipefail
+VIVO=/var/lib/sovier/sovier.db
+PASTA="$(mktemp -d)"
+trap 'rm -rf "$PASTA"' EXIT
+
+erro() { echo "BACKUP COM PROBLEMA: $*" | tee /backup/conferencia.txt >&2; exit 1; }
+contar() {
+  sqlite3 -readonly "$1" "select (select count(*) from user), (select count(*) from produtos), (select count(*) from movimentos), (select count(*) from vendas), (select coalesce(sum(valor), 0) from pagamentos), (select coalesce(sum(quantidade), 0) from variantes)"
+}
+
+antes="$(contar "$VIVO")"
+sleep 15 # o tempo de a última mudança chegar ao backup
+litestream restore -config /etc/litestream.yml -o "$PASTA/sovier.db" "$VIVO" >/dev/null 2>"$PASTA/erro" || erro "não restaurou. $(cat "$PASTA/erro")"
+[ "$(sqlite3 "$PASTA/sovier.db" 'pragma integrity_check')" = ok ] || erro "banco danificado"
+copia="$(contar "$PASTA/sovier.db")"
+# Se alguém usou o sistema no meio, a cópia pode já estar com os números novos.
+[ "$copia" = "$antes" ] || [ "$copia" = "$(contar "$VIVO")" ] || erro "a cópia está atrasada ($copia, esperado $antes)"
+
+sovier-fotos
+faltam=0
+while read -r foto; do
+  [ -s "/backup/fotos/$foto/g.webp" ] || faltam=$((faltam + 1))
+done < <(sqlite3 "$PASTA/sovier.db" "select distinct foto from produtos where foto is not null")
+[ "$faltam" = 0 ] || erro "faltam $faltam fotos"
+
+echo "$(date '+%d/%m/%Y %H:%M') backup conferido (pessoas|produtos|movimentos|vendas|centavos|peças): $copia" | tee /backup/conferencia.txt
