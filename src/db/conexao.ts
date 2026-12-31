@@ -13,6 +13,8 @@ export function abrirBanco(arquivo: string) {
   if (arquivo !== ":memory:") fs.mkdirSync(path.dirname(arquivo), { recursive: true });
   const sqlite = new Database(arquivo);
   sqlite.pragma("journal_mode = WAL");
+  // Só confirma depois de gravar no disco. Sem isso, faltar luz poderia levar as últimas vendas.
+  sqlite.pragma("synchronous = FULL");
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("busy_timeout = 5000");
   return drizzle(sqlite, { schema });
