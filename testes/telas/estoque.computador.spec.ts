@@ -65,7 +65,9 @@ test("saída, contagem, histórico e alertas", async ({ page }) => {
   await expect(campo(page, "G Magenta")).toHaveAccessibleName("G Magenta, tem 1");
   await foto(page, "historico");
 
-  await page.getByRole("link", { name: /Alertas de mínimo/ }).click();
+  const alertas = page.getByRole("link", { name: /Alertas de mínimo/ });
+  await alertas.click();
+  await expect(alertas).toHaveAttribute("aria-current", "true");
   await page.getByLabel("Filtrar lista").fill("magenta");
   await expect(page.getByRole("row", { name: /Vestido magenta/ })).toHaveCount(1);
   await page.getByLabel("Filtrar lista").fill("");
@@ -82,6 +84,19 @@ test("saída, contagem, histórico e alertas", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByText("Ajuste registrado: 2 peças")).toBeVisible();
   await expect(page.getByRole("button", { name: "Repor Vestido magenta G Magenta" })).toHaveCount(0);
+});
+
+test("filtrar enquanto a aba abre não cancela a troca", async ({ page }) => {
+  await abrir(page, "/estoque");
+  await page.route(/aba=alertas/, async (rota) => {
+    await new Promise((r) => setTimeout(r, 1_000));
+    await rota.continue();
+  });
+  const alertas = page.getByRole("link", { name: /Alertas de mínimo/ });
+  await alertas.click();
+  await page.getByLabel("Filtrar lista").fill("magenta");
+  await expect(alertas).toHaveAttribute("aria-current", "true");
+  await expect(page).toHaveURL(/aba=alertas/);
 });
 
 test("sem conexão, repetir não conta duas vezes", async ({ page }) => {

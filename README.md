@@ -34,6 +34,10 @@ npm run pessoa       # pergunta nome, e-mail, senha e PIN
 | `npm run db:gerar` | Gera a migração depois de mudar `src/db/schema.ts` |
 | `npm run db:migrar` | Aplica as migrações no banco |
 
+## Servidor
+
+Instalação no Proxmox, publicação, backup e restauração: [infra/README.md](infra/README.md).
+
 ## Pastas
 
 - `src/app`: telas
@@ -41,4 +45,5 @@ npm run pessoa       # pergunta nome, e-mail, senha e PIN
 - `src/dominio`: regras de negócio, sem depender de tela
 - `src/db`: tabelas e conexão
 - `migracoes`: histórico do banco
+- `infra`: instalação e backup no servidor
 - `dados`: banco e fotos (fica só no computador)

@@ -9,7 +9,24 @@ export function Busca() {
   const params = useSearchParams();
   const [texto, setTexto] = useState(params.get("q") ?? "");
   const espera = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(espera.current), []);
+  /** Já clicou em outra aba e ela ainda está abrindo. Filtrar agora cancelaria a troca. */
+  const saindo = useRef(false);
+
+  useEffect(() => {
+    saindo.current = false;
+  }, [params]);
+  useEffect(() => {
+    const clique = (e: MouseEvent) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || !(e.target as Element).closest?.("a[href]")) return;
+      saindo.current = true;
+      clearTimeout(espera.current);
+    };
+    document.addEventListener("click", clique, true);
+    return () => {
+      document.removeEventListener("click", clique, true);
+      clearTimeout(espera.current);
+    };
+  }, []);
 
   return (
     <input
@@ -21,6 +38,7 @@ export function Busca() {
         const valor = e.target.value;
         setTexto(valor);
         clearTimeout(espera.current);
+        if (saindo.current) return;
         espera.current = setTimeout(() => {
           const novos = new URLSearchParams(params);
           novos.delete("ver");
