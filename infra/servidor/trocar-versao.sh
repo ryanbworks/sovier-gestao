@@ -12,6 +12,8 @@ if [ "$(readlink -f atual 2>/dev/null)" = "$DESTINO" ]; then
 fi
 rm -rf "$DESTINO"
 mv chegando "$DESTINO"
+# Versão que não montou ou não abriu não fica ocupando lugar.
+trap 'rm -rf "$DESTINO"' EXIT
 como_sovier() { runuser -u sovier -- env HOME=/home/sovier NEXT_TELEMETRY_DISABLED=1 nice -n 10 "$@"; }
 (
   cd "$DESTINO"
@@ -33,13 +35,15 @@ ln -sfn "$DESTINO" atual
 systemctl restart sovier || true
 if ! abriu; then
   journalctl -u sovier -n 30 --no-pager >&2
-  if [ -n "$ANTERIOR" ]; then
+  if [ -d "$ANTERIOR" ]; then
     ln -sfn "$ANTERIOR" atual
     systemctl restart sovier
+    abriu || true
     echo "A versão nova não abriu. Voltei para $(basename "$ANTERIOR")." >&2
   fi
   exit 1
 fi
+trap - EXIT
 systemctl start litestream
 
 # Guarda as três últimas.

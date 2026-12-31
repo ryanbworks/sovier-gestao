@@ -28,6 +28,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run checar
+      - run: shellcheck -x -P infra infra/*.sh infra/servidor/*.sh infra/servidor/sovier-{fotos,conferir,restaurar,pessoa,trava}
 
   telas:
     name: Telas no navegador

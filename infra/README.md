@@ -1,0 +1,76 @@
+# Servidor do Sovier Gestão
+
+O sistema roda em um container próprio no Proxmox. Os endereços da rede ficam em `infra/config.env`, que não vai
+para o GitHub. O modelo é [config.example.env](config.example.env).
+
+Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Proxmox. Nos exemplos, o container é o 117.
+
+## Dia a dia
+
+| Quero | Comando |
+|---|---|
+| Publicar o último commit | `./infra/publicar.sh` (uns 4 minutos; o sistema segue no ar e para só alguns segundos na troca) |
+| Cadastrar uma pessoa ou trocar senha e PIN | `pct exec 117 -- /usr/local/bin/sovier-pessoa` |
+| Ver se o backup está bom | `pct exec 117 -- cat /backup/conferencia.txt` |
+| Conferir o backup agora | `pct exec 117 -- systemctl start sovier-conferir` |
+| Ver o que o sistema registrou | `pct exec 117 -- journalctl -u sovier -n 50` |
+
+Se a versão nova não abrir, `publicar.sh` volta sozinho para a anterior. As três últimas ficam guardadas.
+
+## Backup
+
+| O que | Quando | Onde |
+|---|---|---|
+| Banco (Litestream) | A cada mudança, em segundos. Guarda 30 dias | Outro disco |
+| Fotos | A cada 10 minutos | Outro disco |
+| Container inteiro (Proxmox) | Todo dia às 22:30 | Outro disco |
+
+Todo dia às 5h, `sovier-conferir` restaura a cópia em uma pasta temporária, compara com o sistema e escreve o resultado
+em `/backup/conferencia.txt`.
+
+**Falta a cópia fora da casa.** Os discos estão no mesmo servidor: roubo, incêndio ou raio levam os dois.
+
+## Restaurar
+
+```bash
+pct exec 117 -- /usr/local/bin/sovier-restaurar                      # o mais recente
+pct exec 117 -- /usr/local/bin/sovier-restaurar "2027-01-15 14:30"   # como estava nessa hora
+```
+
+O que estava no ar não é apagado: fica em `/var/lib/sovier.antes-*` e `/backup/banco.antes-*`.
+
+**Perdi o container.** Restaure a última cópia pelo Proxmox com o mesmo número e rode `sovier-restaurar` para trazer o que
+aconteceu depois dela. Até lá o sistema não abre, de propósito: ligar com o banco antigo gravaria o passado por cima do
+backup.
+
+```bash
+pct restore 117 /mnt/pve/hdd-500gb/dump/vzdump-lxc-117-DATA.tar.zst --storage hdd-1tb
+pct start 117
+pct exec 117 -- /usr/local/bin/sovier-restaurar
+```
+
+**O disco de backup morreu.** O container não liga sem a pasta `/backup`. Tire a ligação, ligue e ponha um disco novo:
+
+```bash
+pct set 117 --delete mp0
+pct start 117
+```
+
+## Começar em outro servidor
+
+```bash
+cp infra/config.example.env infra/config.env   # ajuste os endereços
+./infra/criar-container.sh
+./infra/publicar.sh
+```
+
+Depois, no painel da Cloudflare, aponte o endereço para `http://IP-DO-CONTAINER:3000` no túnel.
+
+## Testado em 31/12/2026
+
+- Desligar o container na força com vendas entrando: nenhuma venda confirmada se perdeu, e tudo voltou sozinho.
+- Perder todos os dados: vendas e fotos voltaram iguais.
+- Voltar para uma hora específica: números iguais aos daquele momento.
+- Restaurar a cópia do Proxmox em outro container: abriu com os mesmos dados.
+- Ligar com um banco antigo: o sistema se recusou a abrir, e a restauração trouxe as vendas do dia inteiro.
+- Publicar uma versão com defeito: voltou para a anterior.

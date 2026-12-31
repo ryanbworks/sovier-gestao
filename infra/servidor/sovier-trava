@@ -1,0 +1,22 @@
+#!/bin/bash
+# Roda antes de o sistema e o backup ligarem. Se o backup tem registros que o sistema não tem, este é um banco antigo
+# (uma cópia restaurada, por exemplo). Ligar assim gravaria o passado por cima do backup.
+set -euo pipefail
+VIVO=/var/lib/sovier/sovier.db
+[ -d /backup/banco ] || exit 0
+PASTA="$(mktemp -d)"
+trap 'rm -rf "$PASTA"' EXIT
+
+# Backup que não abre não impede a loja de trabalhar. A conferência diária acusa o problema.
+litestream restore -config /etc/litestream.yml -o "$PASTA/sovier.db" "$VIVO" >/dev/null 2>&1 || exit 0
+ultimos() {
+  for tabela in movimentos vendas lancamentos caixas atividades; do
+    sqlite3 -readonly "$1" "select coalesce(max(id), 0) from $tabela" 2>/dev/null || echo 0
+  done
+}
+paste <(ultimos "$PASTA/sovier.db") <(ultimos "$VIVO") | while read -r backup sistema; do
+  if [ "$backup" -gt "$sistema" ]; then
+    echo "O backup tem registros mais novos que o sistema. Rode: /usr/local/bin/sovier-restaurar" >&2
+    exit 1
+  fi
+done

@@ -1,16 +1,22 @@
 #!/bin/bash
 # Volta o sistema para o backup. Sem nada, usa o mais novo. Com data, volta para aquela hora:
-#   sovier-restaurar "2027-01-15 14:30"
+#   /usr/local/bin/sovier-restaurar "2027-01-15 14:30"
 # O que está no ar hoje não é apagado: fica guardado ao lado.
 set -euo pipefail
 QUANDO=()
-[ $# -eq 0 ] || QUANDO=(-timestamp "$(date -u -d "$1" +%Y-%m-%dT%H:%M:%SZ)")
+if [ $# -gt 0 ]; then
+  # Primeiro lê na hora de Recife, depois passa para UTC. Em um passo só, sairia 3 horas errado.
+  INSTANTE="$(date -d "$1" +%s)"
+  QUANDO=(-timestamp "$(date -u -d "@$INSTANTE" +%Y-%m-%dT%H:%M:%SZ)")
+fi
 MARCA="$(date +%Y%m%d-%H%M%S)"
 VIVO=/var/lib/sovier
 NOVO="/var/lib/sovier.novo-$MARCA"
 
+trap 'rm -rf "$NOVO"' EXIT
 install -d -o sovier -g sovier -m 700 "$NOVO"
-litestream restore -config /etc/litestream.yml "${QUANDO[@]}" -o "$NOVO/sovier.db" "$VIVO/sovier.db"
+litestream restore -config /etc/litestream.yml "${QUANDO[@]}" -o "$NOVO/sovier.db" "$VIVO/sovier.db" ||
+  { echo "Não há backup para esse momento. Nada mudou." >&2; exit 1; }
 [ "$(sqlite3 "$NOVO/sovier.db" 'pragma integrity_check')" = ok ] || { echo "O backup está danificado. Nada mudou." >&2; exit 1; }
 [ ! -d /backup/fotos ] || cp -a /backup/fotos "$NOVO/fotos"
 chown -R sovier:sovier "$NOVO"
@@ -18,6 +24,7 @@ chown -R sovier:sovier "$NOVO"
 systemctl stop sovier litestream
 [ ! -d "$VIVO" ] || mv "$VIVO" "/var/lib/sovier.antes-$MARCA"
 mv "$NOVO" "$VIVO"
+trap - EXIT
 # A história nova começa em outra pasta. A antiga continua disponível.
 mv /backup/banco "/backup/banco.antes-$MARCA"
 systemctl start sovier litestream

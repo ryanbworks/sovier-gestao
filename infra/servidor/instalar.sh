@@ -45,7 +45,7 @@ chmod 640 /etc/sovier/env
 install -m 644 "$AQUI/litestream.yml" /etc/litestream.yml
 install -D -m 644 "$AQUI/litestream-sovier.conf" /etc/systemd/system/litestream.service.d/sovier.conf
 install -m 644 "$AQUI"/*.service "$AQUI"/*.timer /etc/systemd/system/
-install -m 755 "$AQUI"/sovier-{fotos,conferir,restaurar,pessoa} /usr/local/bin/
+install -m 755 "$AQUI"/sovier-{fotos,conferir,restaurar,pessoa,trava} /usr/local/bin/
 install -D -m 644 /dev/stdin /etc/systemd/journald.conf.d/sovier.conf <<'FIM'
 [Journal]
 SystemMaxUse=200M
