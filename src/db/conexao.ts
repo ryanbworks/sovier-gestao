@@ -24,7 +24,12 @@ export type Banco = ReturnType<typeof abrirBanco>;
 export type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
 export function migrar(banco: Banco) {
-  migrate(banco, { migrationsFolder: path.resolve(/* turbopackIgnore: true */ "migracoes") });
+  const pasta = path.resolve(/* turbopackIgnore: true */ "migracoes");
+  migrate(banco, { migrationsFolder: pasta });
+  // O Drizzle pula, sem avisar, a migração com data menor que a última aplicada. Basta o relógio do PC ter mudado.
+  const { entries } = JSON.parse(fs.readFileSync(path.join(pasta, "meta/_journal.json"), "utf8")) as { entries: unknown[] };
+  const { feitas } = banco.$client.prepare("select count(*) as feitas from __drizzle_migrations").get() as { feitas: number };
+  if (feitas < entries.length) throw new Error(`O banco tem ${feitas} de ${entries.length} migrações. Confira as datas em migracoes/meta/_journal.json.`);
 }
 
 const guardado = globalThis as unknown as { bancoSovier?: Banco };
