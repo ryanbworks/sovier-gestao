@@ -3,7 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Icone } from "./Icone";
 
-type Aviso = { texto: string; acao?: { nome: string; fazer: () => void } };
+/** `erro` é para quando nada foi feito: tira o sinal de certo. */
+type Aviso = { texto: string; erro?: boolean; acao?: { nome: string; fazer: () => void } };
 
 const Contexto = createContext<(aviso: Aviso) => void>(() => {});
 
@@ -28,8 +29,8 @@ export function Avisos({ children }: { children: ReactNode }) {
       >
         {aviso && (
           <div className="pointer-events-auto flex min-h-13 items-center gap-3.5 rounded-2xl bg-tinta py-2 pr-2.5 pl-5 font-semibold text-white">
-            <span className="text-verde-claro">
-              <Icone nome="certo" />
+            <span className={aviso.erro ? "" : "text-verde-claro"}>
+              <Icone nome={aviso.erro ? "fechar" : "certo"} />
             </span>
             <span className="text-balance">{aviso.texto}</span>
             <button

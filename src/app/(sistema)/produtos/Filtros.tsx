@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { LerComCamera } from "@/componentes/Camera";
 import { Icone } from "@/componentes/Icone";
 import { CATEGORIAS } from "@/dominio/catalogo";
 
@@ -63,8 +64,9 @@ export function Filtros({ filtro }: { filtro: Filtro }) {
             placeholder="Nome, cor ou código"
             value={texto}
             onChange={(e) => buscar(e.target.value, 250)}
-            className="campo pl-11"
+            className="campo pl-11 max-md:pr-13"
           />
+          <LerComCamera className="absolute top-0.5 right-0.5 size-11 md:hidden" aoLer={(codigo) => (buscar(codigo, 0), "")} />
         </form>
         <select
           aria-label="Situação do estoque"

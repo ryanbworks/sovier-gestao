@@ -25,6 +25,13 @@ const DESENHOS = {
   sino: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 20.500h3",
   etiqueta: "M4 4h8l8 8-8 8-8-8zM8 8h.01",
   impressora: "M7 9V4h10v5M7 16H4V9h16v7h-3M7 13h10v7H7z",
+  pix: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 19h2M18 18h2v2",
+  dinheiro: "M4 7h16v10H4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+  credito: "M4 6h16v12H4zM4 10.500h16",
+  debito: "M4 7h14v3M4 7v12h16v-9H4M16 14.500h1",
+  lixo: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5",
+  cadeado: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
+  conversa: "M4 5h16v11H11l-4 4v-4H4z",
   entrega: "M3 7h11v10H3zM14 10.500h4l3 3V17h-7zM7 17v2M17.500 17v2",
 } as const;
 

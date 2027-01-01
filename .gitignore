@@ -49,3 +49,5 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 
+# copiado por scripts/copiar-leitor.mjs
+/public/leitor/
