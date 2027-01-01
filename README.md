@@ -21,7 +21,7 @@ Para começar com o banco vazio, no lugar de `db:exemplo`:
 
 ```bash
 npm run db:migrar
-npm run pessoa       # pergunta nome, e-mail, senha e PIN
+npm run pessoa       # mostra o link para a pessoa criar a senha e o PIN
 ```
 
 ## Comandos

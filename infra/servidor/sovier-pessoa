@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cadastra uma pessoa ou troca a senha e o PIN dela.
+# Cadastra uma pessoa ou reseta o acesso dela. Mostra o link para ela criar a senha e o PIN.
 set -euo pipefail
 cd /opt/sovier/atual
 set -a

@@ -5,7 +5,7 @@ import { aparelhos, atividades, codigos, convites, session, user } from "@/db/sc
 import { cnpjValido, salvarLoja, verLoja } from "@/dominio/loja";
 import { auth } from "@/servidor/auth";
 import { conferirCodigo, emTexto, gerarCodigo, passoDe, prepararCodigo } from "@/servidor/codigo";
-import { cadastrarPessoa, criarAcesso, lerConvite, listarPessoas, mudarAcesso, resetarAcesso, salvarPessoa, trocarAcesso } from "@/servidor/pessoas";
+import { cadastrarPessoa, criarAcesso, criarPrimeira, lerConvite, linkDaPrimeira, listarPessoas, mudarAcesso, resetarAcesso, salvarPessoa, trocarAcesso, valeParaPrimeira } from "@/servidor/pessoas";
 import { pinFraco } from "@/servidor/pin";
 
 process.env.BETTER_AUTH_SECRET = "chave-so-dos-testes-0123456789abcdef";
@@ -186,6 +186,27 @@ describe("pessoas pela tela", () => {
     await expect(criarAcesso(banco, token, { senha: "outra-senha-dela", pin: "7391" }, chave)).rejects.toThrow("não vale mais");
     expect((await comSenha("Ana")).status).toBe(200);
     expect(banco.select().from(atividades).all().map((x) => x.descricao)).toEqual(["Cadastrou Ana Lima", "Criou a própria senha e o PIN"]);
+  });
+
+  it("a primeira pessoa do sistema se cadastra pelo link, e só ela", async () => {
+    const token = tokenDe(linkDaPrimeira(chave));
+    const bia = { nome: "Bia", email: "Bia@Exemplo.test", senha: "senha-de-Bia", pin: "7391" };
+    expect(valeParaPrimeira(banco, token, chave), "já tem gente").toBe(false);
+    await expect(criarPrimeira(banco, token, bia, chave)).rejects.toThrow("não vale mais");
+
+    global.bancoSovier = banco = abrirBanco(":memory:");
+    global.authSovier = undefined;
+    migrar(banco);
+    expect(valeParaPrimeira(banco, token, chave)).toBe(true);
+    expect(valeParaPrimeira(banco, "inventado", chave)).toBe(false);
+    expect(valeParaPrimeira(banco, token, "outra-chave")).toBe(false);
+    await expect(criarPrimeira(banco, "inventado", bia, chave)).rejects.toThrow("não vale mais");
+    await expect(criarPrimeira(banco, token, { ...bia, nome: " " }, chave)).rejects.toThrow("Digite o nome");
+    await expect(criarPrimeira(banco, token, { ...bia, senha: "curta" }, chave)).rejects.toThrow("10 letras ou mais");
+    const duas = await Promise.allSettled([bia, { ...bia, email: "x@exemplo.test" }].map((d) => criarPrimeira(banco, token, d, chave)));
+    expect(duas.map((d) => d.status).toSorted()).toEqual(["fulfilled", "rejected"]);
+    expect(banco.select().from(user).all()).toHaveLength(1);
+    expect(valeParaPrimeira(banco, token, chave)).toBe(false);
   });
 
   it("resetar derruba a pessoa na hora, e o link novo apaga o anterior", async () => {

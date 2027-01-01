@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { banco } from "@/db/conexao";
-import { lerConvite } from "@/servidor/pessoas";
+import { lerConvite, valeParaPrimeira } from "@/servidor/pessoas";
 import { Moldura } from "../../entrar/Moldura";
 import { Criar } from "./Criar";
 
@@ -12,10 +12,11 @@ export default async function PrimeiroAcesso({ params }: PageProps<"/primeiro-ac
   await connection();
   const { convite } = await params;
   const pessoa = lerConvite(banco(), convite);
+  const primeira = valeParaPrimeira(banco(), convite, process.env.BETTER_AUTH_SECRET!);
   return (
     <Moldura>
-      {pessoa ? (
-        <Criar convite={convite} nome={pessoa.nome} email={pessoa.email} />
+      {pessoa || primeira ? (
+        <Criar convite={convite} pessoa={pessoa} />
       ) : (
         <>
           <div className="grid gap-1.5">

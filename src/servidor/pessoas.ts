@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { generateId } from "better-auth";
 import { and, asc, desc, eq, gt, isNotNull } from "drizzle-orm";
@@ -57,12 +57,17 @@ function convidar(banco: Pick<Banco, "insert">, pessoaId: string) {
   return `${process.env.BETTER_AUTH_URL}/primeiro-acesso/${token}`;
 }
 
-/** Cadastra sem senha nem PIN e devolve o link para ela criar os dois. */
-export function cadastrarPessoa(banco: Banco, dados: { nome: string; email: string }, quem?: string) {
+function conferirNomeEEmail(dados: { nome: string; email: string }) {
   const nome = dados.nome.trim().replace(/\s+/g, " ");
   const email = dados.email.trim().toLowerCase();
-  if (!nome || nome.length > 40) throw new ErroDaLoja("Diga o nome dela, com até 40 letras.");
+  if (!nome || nome.length > 40) throw new ErroDaLoja("Digite o nome, com até 40 letras.");
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 120) throw new ErroDaLoja("Digite um e-mail completo.");
+  return { nome, email };
+}
+
+/** Cadastra sem senha nem PIN e devolve o link para ela criar os dois. */
+export function cadastrarPessoa(banco: Banco, dados: { nome: string; email: string }, quem?: string) {
+  const { nome, email } = conferirNomeEEmail(dados);
   return banco.transaction((tx) => {
     if (tx.select().from(user).where(eq(user.email, email)).get()) throw new ErroDaLoja("Já existe uma pessoa com esse e-mail.");
     const id = generateId();
@@ -122,6 +127,42 @@ export async function criarAcesso(banco: Banco, token: string, d: { senha: strin
     tx.insert(atividades).values({ pessoaId: pessoa.id, descricao: "Criou a própria senha e o PIN" }).run();
     return pessoa.email;
   });
+}
+
+/** Sistema novo, sem ninguém para cadastrar a primeira pessoa. */
+export const semNinguem = (banco: Banco) => !banco.select({ id: user.id }).from(user).limit(1).get();
+
+/**
+ * O endereço da loja é aberto na internet, então a primeira pessoa também precisa de um link. Ele sai da chave do
+ * servidor, sem ficar guardado, e morre sozinho assim que existir alguém.
+ */
+const tokenDaPrimeira = (chave: string) => createHmac("sha256", chave).update("primeira pessoa do sistema").digest("base64url");
+export const linkDaPrimeira = (chave: string) => `${process.env.BETTER_AUTH_URL}/primeiro-acesso/${tokenDaPrimeira(chave)}`;
+
+export function valeParaPrimeira(banco: Banco, token: string, chave: string) {
+  const certo = Buffer.from(tokenDaPrimeira(chave));
+  const veio = Buffer.from(token);
+  return veio.length === certo.length && timingSafeEqual(veio, certo) && semNinguem(banco);
+}
+
+export async function criarPrimeira(banco: Banco, token: string, dados: Dados, chave: string) {
+  if (!valeParaPrimeira(banco, token, chave)) throw new ErroDaLoja(CONVITE_VENCIDO);
+  const { nome, email } = conferirNomeEEmail(dados);
+  conferirSenha(dados.senha);
+  conferirPinNovo(dados.pin);
+  const [senha, pin] = await Promise.all([hashPassword(dados.senha), guardarPin(dados.pin, chave)]);
+  return banco.transaction(
+    (tx) => {
+      if (!semNinguem(tx as unknown as Banco)) throw new ErroDaLoja(CONVITE_VENCIDO);
+      const id = generateId();
+      tx.insert(user).values({ id, name: nome, email, emailVerified: true }).run();
+      tx.insert(account).values({ id: generateId(), userId: id, accountId: id, providerId: "credential", password: senha }).run();
+      tx.insert(pins).values({ pessoaId: id, hash: pin }).run();
+      tx.insert(atividades).values({ pessoaId: id, descricao: "Criou o primeiro acesso do sistema" }).run();
+      return email;
+    },
+    { behavior: "immediate" },
+  );
 }
 
 /** Cada uma troca só o próprio acesso. Ela sai de todos os aparelhos em que estiver. */

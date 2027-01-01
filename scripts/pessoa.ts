@@ -1,4 +1,4 @@
-// Cadastra uma pessoa ou reseta o acesso dela e mostra o link para ela criar a senha e o PIN.
+// Sistema vazio: mostra o link da primeira pessoa. Depois, cadastra outra ou reseta o acesso dela e mostra o link para ela criar a senha e o PIN.
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { eq } from "drizzle-orm";
@@ -6,15 +6,20 @@ import { banco, migrar } from "@/db/conexao";
 import { user } from "@/db/schema";
 import { ErroDaLoja } from "@/dominio/erro";
 import { desligarCodigo } from "@/servidor/codigo";
-import { cadastrarPessoa, DIAS_DO_CONVITE, resetarAcesso } from "@/servidor/pessoas";
+import { cadastrarPessoa, DIAS_DO_CONVITE, linkDaPrimeira, resetarAcesso, semNinguem } from "@/servidor/pessoas";
 
-if (!process.env.BETTER_AUTH_URL) throw new Error("Falta o BETTER_AUTH_URL. Rode npm run preparar.");
-const terminal = createInterface({ input: stdin, output: stdout });
+const chave = process.env.BETTER_AUTH_SECRET;
+if (!chave || !process.env.BETTER_AUTH_URL) throw new Error("Faltam as chaves do .env. Rode npm run preparar.");
 migrar(banco());
+if (semNinguem(banco())) {
+  console.log(`\nO sistema ainda não tem ninguém. Mande este link só para quem vai ser a primeira pessoa:\n\n${linkDaPrimeira(chave)}\n\nEle para de funcionar assim que ela se cadastrar.\n`);
+  process.exit();
+}
+const terminal = createInterface({ input: stdin, output: stdout });
 
 const pessoas = banco().select().from(user).all();
-if (pessoas.length) console.log(`\nJá cadastradas:\n${pessoas.map((p, i) => `  ${i + 1}. ${p.name}${p.ativo ? "" : " (sem acesso)"}`).join("\n")}\n`);
-const escolha = pessoas.length ? (await terminal.question("Número de quem vai resetar, ou Enter para cadastrar outra: ")).trim() : "";
+console.log(`\nJá cadastradas:\n${pessoas.map((p, i) => `  ${i + 1}. ${p.name}${p.ativo ? "" : " (sem acesso)"}`).join("\n")}\n`);
+const escolha = (await terminal.question("Número de quem vai resetar, ou Enter para cadastrar outra: ")).trim();
 
 try {
   let link: string;
