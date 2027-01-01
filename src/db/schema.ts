@@ -345,6 +345,20 @@ export const trocaItens = sqliteTable(
   ],
 );
 
+/* ---------- MEI ---------- */
+
+/** Vendas do mês que não passaram pelo sistema. O teto do MEI conta tudo o que entra no CNPJ. */
+export const vendasDeFora = sqliteTable(
+  "vendas_de_fora",
+  {
+    mes: text("mes").primaryKey(),
+    valor: integer("valor").notNull(),
+    pessoaId: text("pessoa_id").notNull().references(() => user.id),
+    atualizadoEm: momento("atualizado_em").notNull().default(agora),
+  },
+  (t) => [check("fora_valido", sql`${t.valor} >= 0`)],
+);
+
 /* ---------- configurações ---------- */
 
 /** Uma linha só, com os dados da loja e as regras do sistema. */
