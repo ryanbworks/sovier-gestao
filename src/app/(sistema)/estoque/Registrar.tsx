@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
 import { useAviso } from "@/componentes/Avisos";
+import { Pino } from "@/componentes/Chave";
 import { Icone } from "@/componentes/Icone";
 import { Foto } from "@/componentes/Peca";
 import { novoLote } from "@/dominio/lote";
@@ -217,12 +218,7 @@ export function Registrar({ pecas, imprimir }: { pecas: PecaDoEstoque[]; imprimi
               <Icone nome="etiqueta" tamanho={19} />
               Imprimir {contar(total, "etiqueta", "etiquetas")}
             </span>
-            <span
-              aria-hidden="true"
-              className={`flex h-7 w-12 rounded-full border p-0.75 ${etiquetas ? "justify-end border-tinta bg-tinta" : "border-[#7d7a72] bg-white"}`}
-            >
-              <span className={`size-5 rounded-full ${etiquetas ? "bg-white" : "bg-[#7d7a72]"}`} />
-            </span>
+            <Pino ligado={etiquetas} />
           </button>
         )}
         <button type="submit" disabled={enviando} className="botao botao-cheio max-md:min-h-13.5 max-md:w-full max-md:text-base md:min-h-12">

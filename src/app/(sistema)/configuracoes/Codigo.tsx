@@ -58,7 +58,7 @@ export function Codigo({ ligado, eu }: { ligado: boolean; eu: string }) {
               },
             );
           }}
-          className="mt-3 grid gap-4 bg-painel p-4.5"
+          className="surge mt-3 grid gap-4 bg-painel p-4.5"
         >
           {novo && (
             <div className="flex flex-wrap gap-x-6 gap-y-4">

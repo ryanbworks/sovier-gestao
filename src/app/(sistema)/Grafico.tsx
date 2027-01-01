@@ -40,8 +40,8 @@ export function Grafico({ atual, anterior, dias, descricao }: { atual: number[];
         </text>
       ))}
       <path d={caminho(anterior.slice(0, dias))} fill="none" stroke="#7d7a72" strokeWidth="1.5" strokeDasharray="4 4" />
-      <path d={caminho(atual)} fill="none" stroke="var(--color-tinta)" strokeWidth="2.2" strokeLinejoin="round" />
-      <circle cx={x(atual.length)} cy={y(atual.at(-1)!)} r="4.5" fill="var(--color-tinta)" />
+      <path d={caminho(atual)} pathLength={1} className="linha-do-mes" fill="none" stroke="var(--color-tinta)" strokeWidth="2.2" strokeLinejoin="round" />
+      <circle cx={x(atual.length)} cy={y(atual.at(-1)!)} r="4.5" className="hoje" fill="var(--color-tinta)" />
     </svg>
   );
 }

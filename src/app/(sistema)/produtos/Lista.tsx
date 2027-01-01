@@ -84,7 +84,7 @@ export function Lista({ produtos, aberto: inicial, tamanho, vazio, conta }: Prop
                           aria-label={`${este ? "Fechar" : "Abrir"} ${p.nome}`}
                           className="-mx-3 grid size-11 flex-none place-items-center rounded-full"
                         >
-                          <span className={`transition-transform motion-reduce:transition-none ${este ? "rotate-180" : ""}`}>
+                          <span className={`transition-transform duration-200 ease-sai motion-reduce:transition-none ${este ? "rotate-180" : ""}`}>
                             <Icone nome="abaixo" tamanho={18} />
                           </span>
                         </button>
@@ -111,7 +111,9 @@ export function Lista({ produtos, aberto: inicial, tamanho, vazio, conta }: Prop
                   {este && (
                     <tr>
                       <td colSpan={7} className="border-b border-linha bg-painel px-12 py-4">
-                        <Detalhe produto={p} />
+                        <div className="surge">
+                          <Detalhe produto={p} />
+                        </div>
                       </td>
                     </tr>
                   )}

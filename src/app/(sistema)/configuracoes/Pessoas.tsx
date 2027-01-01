@@ -99,7 +99,7 @@ function Quadro({ rotulo, erro, enviando, botao, fechar, aoEnviar, children }: {
         e.preventDefault();
         aoEnviar();
       }}
-      className="mt-3 grid gap-4 bg-painel p-4.5"
+      className="surge mt-3 grid gap-4 bg-painel p-4.5"
     >
       {children}
       {erro && (

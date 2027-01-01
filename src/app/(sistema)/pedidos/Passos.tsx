@@ -64,7 +64,7 @@ export function Cancelar({ id, total }: { id: number; total: number }) {
     );
   }
   return (
-    <div role="group" aria-label="Cancelar pedido" className="grid gap-2.5 border-t border-linha-forte pt-4">
+    <div role="group" aria-label="Cancelar pedido" className="surge grid gap-2.5 border-t border-linha-forte pt-4">
       <p className="font-semibold">Faça um Pix de {reais(total)} para a cliente. As peças voltam para o estoque.</p>
       {erro && (
         <p role="alert" className="font-bold text-vermelho">

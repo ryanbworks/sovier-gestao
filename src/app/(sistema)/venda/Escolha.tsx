@@ -94,7 +94,7 @@ function Peca({ peca: p, aberta, abrir, por }: { peca: PecaDaVenda; aberta: bool
         <span className="block text-sm text-cinza">{p.total ? reais(p.preco) : "Esgotado"}</span>
       </button>
       {aberta && (
-        <div role="group" aria-label={`Tamanhos de ${p.nome}`} className="absolute inset-x-1.5 top-1.5 z-5 rounded-[14px] bg-white p-2.5 shadow-[0_10px_26px_rgb(19_18_16/0.22)]">
+        <div role="group" aria-label={`Tamanhos de ${p.nome}`} className="brota absolute inset-x-1.5 top-1.5 z-5 rounded-[14px] bg-white p-2.5 shadow-[0_10px_26px_rgb(19_18_16/0.22)]">
           <div className="mb-1.75 text-sm font-semibold">{varias ? cor : "Tamanho"}</div>
           {varias && (
             <div role="group" aria-label="Cor" className="flex flex-wrap gap-1 pb-2">

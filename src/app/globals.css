@@ -24,6 +24,7 @@
   --color-vermelho-borda: #e6bdb8;
   --font-sans: var(--fonte-texto), system-ui, sans-serif;
   --font-titulo: var(--fonte-titulo), Georgia, serif;
+  --ease-sai: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
@@ -81,6 +82,15 @@
     border-radius: 999px;
     font-weight: 700;
     white-space: nowrap;
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      box-shadow 120ms,
+      scale 120ms var(--ease-sai);
+  }
+  .botao:active:not(:disabled),
+  .chip:active:not(:disabled) {
+    scale: 0.97;
   }
   .botao-cheio {
     background: var(--color-tinta);
@@ -112,6 +122,7 @@
     border-radius: 999px;
     background: #ffffff;
     font-weight: 400;
+    transition: border-color 120ms;
   }
   .campo:hover {
     border-color: var(--color-tinta);
@@ -136,6 +147,11 @@
     font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      color 120ms,
+      scale 120ms var(--ease-sai);
   }
   .chip:hover {
     border-color: var(--color-tinta);
@@ -153,6 +169,182 @@
     gap: 7px;
     font-size: 14px;
     font-weight: 600;
+  }
+}
+
+/* Movimento: só mostra o que aconteceu. Nada espera a animação terminar. */
+@layer components {
+  /* O momento da marca: a venda concluída sai como o papel da impressora. */
+  .recibo {
+    animation: imprimir 480ms var(--ease-sai) backwards;
+  }
+  .certo {
+    stroke-dasharray: 1;
+    animation: riscar 320ms 180ms var(--ease-sai) backwards;
+  }
+  .depois {
+    display: inline-block;
+    animation: revelar 320ms 300ms var(--ease-sai) backwards;
+  }
+  /* A peça que acabou de mudar acende e apaga. */
+  .acende {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--color-selo);
+    opacity: 0;
+    animation: acender 900ms ease-out;
+  }
+  /* Número que mudou. Precisa de `key` com o valor. */
+  .mudou {
+    display: inline-block;
+    animation: subir 180ms var(--ease-sai);
+  }
+  /* O que abre perto do botão que foi tocado. */
+  .surge,
+  p[role="alert"] {
+    animation: descer 180ms var(--ease-sai) backwards;
+  }
+  .brota {
+    transform-origin: top;
+    animation: brotar 140ms var(--ease-sai) backwards;
+  }
+  .entra-lado {
+    animation: entrar-lado 240ms var(--ease-sai) backwards;
+  }
+  .aviso {
+    animation: avisar 240ms var(--ease-sai) backwards;
+  }
+  .aviso-sai {
+    animation: sumir 140ms ease-in forwards;
+  }
+  .janela {
+    animation: abrir-janela 260ms var(--ease-sai) backwards;
+  }
+  .janela::backdrop {
+    animation: aparecer 200ms ease-out backwards;
+  }
+  .leu {
+    animation: ler 420ms ease-out;
+  }
+  .linha-do-mes {
+    stroke-dasharray: 1;
+    animation: riscar 700ms var(--ease-sai) backwards;
+  }
+  .hoje {
+    animation: aparecer 160ms 480ms ease-out backwards;
+  }
+}
+
+@keyframes imprimir {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes riscar {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes revelar {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes acender {
+  from {
+    opacity: 1;
+  }
+}
+@keyframes subir {
+  from {
+    opacity: 0.3;
+    transform: translateY(0.35em);
+  }
+}
+@keyframes descer {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+/* Fica opaco logo no começo, para o texto de trás não misturar com o da frente. */
+@keyframes brotar {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@keyframes entrar-lado {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+@keyframes avisar {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+@keyframes sumir {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes abrir-janela {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+@keyframes aparecer {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes ler {
+  from {
+    border-color: var(--color-verde-claro);
+    background-color: rgb(143 214 174 / 0.35);
+  }
+}
+
+/* Quem pediu menos movimento no aparelho vê a mesma coisa aparecer, sem nada andar. */
+@media (prefers-reduced-motion: reduce) {
+  .botao:active:not(:disabled),
+  .chip:active:not(:disabled) {
+    scale: none;
+  }
+  .recibo,
+  .depois,
+  .mudou,
+  .surge,
+  p[role="alert"],
+  .brota,
+  .entra-lado,
+  .aviso,
+  .janela {
+    animation-name: aparecer;
+    animation-duration: 120ms;
+    animation-delay: 0ms;
+  }
+  .certo,
+  .linha-do-mes,
+  .hoje {
+    animation: none;
   }
 }
 

@@ -85,7 +85,7 @@ export function Operar({ caixaId, esperado }: { caixaId: number; esperado: numbe
             e.preventDefault();
             gravar();
           }}
-          className="flex flex-wrap items-start gap-x-4 gap-y-3.5 border border-linha bg-painel px-5 py-4.5"
+          className="surge flex flex-wrap items-start gap-x-4 gap-y-3.5 border border-linha bg-painel px-5 py-4.5"
         >
           <div className="flex-[1_1_200px]">
             <h2 className="text-[17px] font-bold">{OPERACOES[operacao].nome}</h2>

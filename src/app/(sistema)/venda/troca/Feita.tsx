@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Icone } from "@/componentes/Icone";
 import { Foto } from "@/componentes/Peca";
+import { Recibo, Saldo } from "@/componentes/Recibo";
 import { nomeDaForma } from "@/dominio/conta";
 import { quando } from "@/dominio/data";
 import { reais } from "@/dominio/dinheiro";
@@ -11,16 +12,12 @@ import { DesfazerTroca } from "./DesfazerTroca";
 export function Feita({ troca: t, estoque }: { troca: Troca; estoque: ReturnType<typeof mudancasDoLote> }) {
   return (
     <main className="mx-auto w-full max-w-130 md:py-8">
-      <div className="bg-tinta px-6.5 pt-6.5 pb-6 text-white">
-        <p role="status" className="flex items-center gap-2.5 font-bold text-verde-claro">
-          <Icone nome="certo" tamanho={19} />
-          {t.leva.length ? "Troca concluída" : "Devolução concluída"}
-        </p>
+      <Recibo aviso={t.leva.length ? "Troca concluída" : "Devolução concluída"}>
         <h1 className="titulo mt-2 text-[34px]">{t.diferenca ? reais(Math.abs(t.diferenca)) : "Sem diferença"}</h1>
         <p className="mt-1.5 text-linha-forte">
           {t.diferenca > 0 ? `Recebido em ${nomeDaForma(t.forma!)}` : t.diferenca < 0 ? "Faça o Pix desse valor para a cliente" : "Nada a pagar"} · {quando(t.criadoEm)} · {t.pessoa}
         </p>
-      </div>
+      </Recibo>
       <div className="grid gap-4.5 px-6.5 py-5.5 md:border md:border-t-0 md:border-linha">
         <div>
           <h2 className="mb-1 text-sm font-semibold text-cinza">Estoque atualizado</h2>
@@ -33,9 +30,7 @@ export function Feita({ troca: t, estoque }: { troca: Troca; estoque: ReturnType
                   {m.tamanho} · {m.cor}
                 </div>
               </div>
-              <b className="whitespace-nowrap">
-                {m.saldo - m.quantidade} → {m.saldo}
-              </b>
+              <Saldo antes={m.saldo - m.quantidade} depois={m.saldo} />
             </div>
           ))}
           {!estoque.length && !t.defeito && <p className="py-2">Nada mudou no estoque.</p>}

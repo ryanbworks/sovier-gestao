@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useAviso } from "@/componentes/Avisos";
 import { Icone } from "@/componentes/Icone";
+import { Recibo } from "@/componentes/Recibo";
 import { CATEGORIAS, gradeDa, gradeInicial, porTamanho } from "@/dominio/catalogo";
 import { lerReais, paraCampo, reais } from "@/dominio/dinheiro";
 import type { Produto } from "@/dominio/produtos";
@@ -142,20 +143,16 @@ export function Editor({ produto, volta, minimoPadrao }: { produto?: Produto; vo
         e.preventDefault();
         if (!mexeu) fechar();
       }}
-      className="fixed m-0 h-dvh max-h-none w-full max-w-none bg-white text-tinta open:flex open:flex-col md:mx-auto md:my-10 md:h-auto md:max-h-[calc(100dvh-80px)] md:max-w-195"
+      className="janela fixed m-0 h-dvh max-h-none w-full max-w-none bg-white text-tinta open:flex open:flex-col md:mx-auto md:my-10 md:h-auto md:max-h-[calc(100dvh-80px)] md:max-w-195"
     >
       {feito ? (
         <div className="flex-1 overflow-y-auto">
-          <div className="bg-tinta p-6.5 text-white">
-            <p role="status" className="flex items-center gap-2.5 font-bold text-verde-claro">
-              <Icone nome="certo" />
-              Produto cadastrado
-            </p>
+          <Recibo aviso="Produto cadastrado">
             <h2 className="titulo mt-2 text-[27px]">{feito.nome}</h2>
             <p className="mt-2 text-linha-forte">
               {reais(feito.preco)} · {contar(feito.variantes, "variante", "variantes")} · {contar(feito.pecas, "peça", "peças")}
             </p>
-          </div>
+          </Recibo>
           <div className="grid gap-2 p-6.5">
             {/* eslint-disable-next-line @next/next/no-img-element -- prévia que só existe neste aparelho */}
             {foto && <img src={foto.url} alt="" className="mb-2.5 h-45 w-36 object-cover" />}

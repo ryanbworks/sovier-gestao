@@ -59,7 +59,7 @@ export function Topo({ caixa }: { caixa: number | null }) {
         <Link href="/caixa" className="flex items-center gap-2 text-cinza hover:underline">
           <span aria-hidden="true" className={`size-1.75 rounded-full ${caixa === null ? "bg-[#7d7a72]" : "bg-verde-ponto"}`} />
           {caixa === null ? "Caixa fechado" : "Caixa aberto"}
-          {caixa !== null && <b className="text-tinta max-lg:hidden">{reais(caixa)}</b>}
+          {caixa !== null && <b key={caixa} className="mudou text-tinta max-lg:hidden">{reais(caixa)}</b>}
         </Link>
         {!vendendo && (
           <Link href="/venda" className="botao botao-cheio">

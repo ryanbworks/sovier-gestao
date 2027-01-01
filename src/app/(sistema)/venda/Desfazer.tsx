@@ -21,7 +21,7 @@ export function DesfazerVenda({ id, total, depois }: { id: number; total: number
     );
   }
   return (
-    <div role="group" aria-label="Desfazer venda" className="grid gap-2.5 border-t border-linha-forte pt-4">
+    <div role="group" aria-label="Desfazer venda" className="surge grid gap-2.5 border-t border-linha-forte pt-4">
       <p className="font-semibold">Devolva {reais(total)} à cliente. As peças voltam para o estoque.</p>
       {erro && (
         <p role="alert" className="font-bold text-vermelho">

@@ -92,9 +92,11 @@ export default async function Pedidos({ searchParams }: PageProps<"/pedidos">) {
         )}
       </main>
 
-      <aside aria-label="Pedido aberto" className={`lg:border-l lg:border-linha lg:bg-painel ${aberto ? "" : "max-lg:hidden"}`}>
+      <aside aria-label="Pedido aberto" className={`overflow-x-clip lg:border-l lg:border-linha lg:bg-painel ${aberto ? "" : "max-lg:hidden"}`}>
         {aberto ? (
-          <Detalhe key={`${aberto.id}${aberto.etapa}`} pedido={aberto} volta={endereco({ pedido: undefined })} cancelavel={podeCancelar(banco(), aberto)} />
+          <div key={aberto.id} className="entra-lado">
+            <Detalhe key={aberto.etapa} pedido={aberto} volta={endereco({ pedido: undefined })} cancelavel={podeCancelar(banco(), aberto)} />
+          </div>
         ) : (
           <div className="grid justify-items-center gap-1.5 px-6 py-13 text-center">
             <h2 className="text-[17px] font-bold">Escolha um pedido</h2>

@@ -8,6 +8,7 @@ import { LerComCamera } from "@/componentes/Camera";
 import { Icone } from "@/componentes/Icone";
 import { useLeitor } from "@/componentes/leitor";
 import { Foto } from "@/componentes/Peca";
+import { Recibo, Saldo } from "@/componentes/Recibo";
 import { ENTREGAS, fecharConta, FORMAS, nomeDaForma, type Entrega, type Forma } from "@/dominio/conta";
 import { lerReais, paraCampo, reais } from "@/dominio/dinheiro";
 import { novoLote } from "@/dominio/lote";
@@ -40,6 +41,8 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
   const router = useRouter();
   const avisar = useAviso();
   const [carrinho, setCarrinho] = useState(pelaMetade);
+  /** A última peça que mudou, para acender só ela. */
+  const [mexida, setMexida] = useState<number | null>(null);
   const [passo, setPasso] = useState<1 | 2>(1);
   const [busca, setBusca] = useState(() => pecas.find((p) => p.id === pedida)?.nome ?? "");
   const [erro, setErro] = useState("");
@@ -92,6 +95,7 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
     setFeita(null);
     setErro("");
     setPasso(1);
+    setMexida(id);
     setCarrinho({ ...atual, itens: q ? atual.itens.map((i) => (i.id === id ? { id, q: q + 1 } : i)) : [...atual.itens, { id, q: 1 }] });
     return `${nome} na venda${q ? `: ${q + 1}` : ""}`;
   }
@@ -111,8 +115,10 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
     return true;
   });
 
-  const trocarQuantidade = (id: number, q: number) =>
+  function trocarQuantidade(id: number, q: number) {
+    setMexida(id);
     mudar({ itens: q ? carrinho.itens.map((i) => (i.id === id ? { id, q } : i)) : carrinho.itens.filter((i) => i.id !== id) });
+  }
 
   function limpar() {
     setCarrinho(VAZIO);
@@ -216,7 +222,8 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
               const resta = i.quantidade - i.q;
               const limite = resta > 0 ? "" : i.quantidade === 1 && !resta ? "É a última" : `Só tem ${i.quantidade}`;
               return (
-                <li key={i.id} className="flex items-center gap-3 border-b border-linha py-2.5 md:gap-4 md:py-3">
+                <li key={i.id} className="relative isolate flex items-center gap-3 border-b border-linha py-2.5 md:gap-4 md:py-3">
+                  {mexida === i.id && <span key={i.q} aria-hidden="true" className="acende" />}
                   <Foto id={i.peca.foto} tamanho="p" className="h-15.5 w-12.5 md:h-17.5 md:w-14" />
                   <div className="min-w-0 flex-1">
                     <div className="leading-tight font-bold md:text-base">{i.peca.nome}</div>
@@ -239,7 +246,9 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
                       <Icone nome="menos" tamanho={17} />
                     </button>
                     <span aria-label={`Quantidade de ${nome}`} role="status" className="min-w-5 text-center font-bold">
-                      {i.q}
+                      <span key={i.q} className={mexida === i.id ? "mudou" : ""}>
+                        {i.q}
+                      </span>
                     </span>
                     <button
                       type="button"
@@ -287,7 +296,11 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
           <div className="flex items-center justify-between gap-3.5">
             <div>
               <div className="text-sm text-cinza">{contar(quantas, "peça", "peças")}</div>
-              <div className="titulo text-[25px]">{reais(subtotal)}</div>
+              <div className="titulo text-[25px]">
+                <span key={subtotal} className="mudou">
+                  {reais(subtotal)}
+                </span>
+              </div>
             </div>
             <button
               type="button"
@@ -352,7 +365,7 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
                 </div>
               </div>
               {envia && (
-                <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-2">
+                <div className="surge grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-2">
                   <label className="rotulo">
                     {carrinho.entrega === "correios" ? "CEP e número" : "Endereço"}
                     <input
@@ -392,7 +405,9 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
                 {somas}
                 <div className="flex items-baseline justify-between">
                   <b>Total</b>
-                  <span className="titulo text-[34px]">{reais(conta.total)}</span>
+                  <span key={conta.total} className="mudou titulo text-[34px]">
+                    {reais(conta.total)}
+                  </span>
                 </div>
               </div>
 
@@ -418,7 +433,7 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
                 })}
               </div>
               {carrinho.pagamentos.map(({ forma, texto }, i) => (
-                <label key={forma} className="flex items-center gap-2.5 rounded-full bg-areia py-1.5 pr-1.5 pl-4 text-sm font-semibold">
+                <label key={forma} className="surge flex items-center gap-2.5 rounded-full bg-areia py-1.5 pr-1.5 pl-4 text-sm font-semibold">
                   <Icone nome={forma} tamanho={18} />
                   <span className="flex-1">{forma === "dinheiro" ? "Dinheiro recebido" : nomeDaForma(forma)}</span>
                   <span className="text-cinza">R$</span>
@@ -500,11 +515,7 @@ function Situacao({ falta, troco, passou }: { falta: number; troco: number; pass
 function Feita({ venda, nova, desfeita }: { venda: VendaFeita; nova: () => void; desfeita: () => void }) {
   return (
     <div>
-      <div className="bg-tinta px-6.5 pt-6.5 pb-6 text-white">
-        <p role="status" className="flex items-center gap-2.5 font-bold text-verde-claro">
-          <Icone nome="certo" tamanho={19} />
-          Venda concluída
-        </p>
+      <Recibo aviso="Venda concluída">
         <p className="titulo mt-2 text-[34px]">{reais(venda.total)}</p>
         <p className="mt-1.5 text-linha-forte">
           Venda nº {venda.id} · {venda.hora} · {venda.pessoa}
@@ -514,7 +525,7 @@ function Feita({ venda, nova, desfeita }: { venda: VendaFeita; nova: () => void;
             Troco <span className="titulo text-2xl">{reais(venda.troco)}</span>
           </p>
         )}
-      </div>
+      </Recibo>
       <div className="grid gap-4.5 px-6.5 py-5.5">
         <div>
           <h2 className="mb-1 text-sm font-semibold text-cinza">Estoque atualizado</h2>
@@ -527,9 +538,7 @@ function Feita({ venda, nova, desfeita }: { venda: VendaFeita; nova: () => void;
                   {i.tamanho} · {i.cor}
                 </div>
               </div>
-              <b className="whitespace-nowrap">
-                {i.saldo + i.quantidade} → {i.saldo}
-              </b>
+              <Saldo antes={i.saldo + i.quantidade} depois={i.saldo} />
             </div>
           ))}
         </div>

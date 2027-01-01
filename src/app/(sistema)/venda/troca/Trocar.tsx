@@ -125,10 +125,12 @@ export function Trocar({ compra, pecas }: { compra: Compra; pecas: PecaDaVenda[]
       </dl>
       <div className="flex items-baseline justify-between gap-3">
         <b>{diferenca > 0 ? "Cliente paga" : diferenca < 0 ? "Loja devolve" : "Sem diferença"}</b>
-        <span className="titulo text-[34px]">{reais(Math.abs(diferenca))}</span>
+        <span key={diferenca} className="mudou titulo text-[34px]">
+          {reais(Math.abs(diferenca))}
+        </span>
       </div>
       {diferenca > 0 && (
-        <div role="group" aria-labelledby="como-paga" className="grid gap-1.75">
+        <div role="group" aria-labelledby="como-paga" className="surge grid gap-1.75">
           <span id="como-paga" className="text-sm font-semibold">Como ela paga</span>
           <div className="grid grid-cols-4 gap-1.5">
             {FORMAS.map((f) => (

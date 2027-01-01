@@ -90,7 +90,7 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
                   <span>{reais(f.valor)}</span>
                 </div>
                 <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-areia">
-                  <span className="block h-full rounded-full bg-tinta" style={{ width: `${(Math.max(0, f.valor) / maior) * 100}%` }} />
+                  <span className="block h-full rounded-full bg-tinta transition-transform duration-400 ease-sai motion-reduce:transition-none" style={{ transform: `translateX(${(Math.max(0, f.valor) / maior - 1) * 100}%)` }} />
                 </span>
                 <span className="text-sm text-cinza">
                   {recebido > 0 && f.valor >= 0 && `${((f.valor / recebido) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% do recebido · `}
