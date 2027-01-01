@@ -32,6 +32,35 @@ export function acharAparelho(banco: Banco, token: string | null | undefined) {
   return banco.select().from(aparelhos).where(eq(aparelhos.tokenHash, resumo(token))).get();
 }
 
+/** Confere o PIN neste aparelho, contando os erros. Devolve o que deu errado ou nada. */
+export async function conferirPin(banco: Banco, aparelhoId: number, pessoaId: string, pin: string, segredo: string) {
+  const guardado = banco.select().from(pins).where(eq(pins.pessoaId, pessoaId)).get();
+  if (!guardado) return { code: "PIN_ERRADO", message: "PIN errado. Tente de novo." } as const;
+  const bloqueado = { code: "PIN_BLOQUEADO", message: "PIN bloqueado neste aparelho. Entre com e-mail e senha." } as const;
+
+  // A tentativa conta antes de conferir, para pedidos simultâneos não passarem do limite.
+  const chave = and(eq(errosDePin.aparelhoId, aparelhoId), eq(errosDePin.pessoaId, pessoaId));
+  banco.insert(errosDePin).values({ aparelhoId, pessoaId }).onConflictDoNothing().run();
+  const tentativa = banco
+    .update(errosDePin)
+    .set({ erros: sql`${errosDePin.erros} + 1` })
+    .where(and(chave, lt(errosDePin.erros, TENTATIVAS)))
+    .returning()
+    .get();
+  if (!tentativa) return bloqueado;
+
+  if (!(await verifyPassword({ hash: guardado.hash, password: temperar(pin, segredo) }))) {
+    const restam = TENTATIVAS - tentativa.erros;
+    if (!restam) return bloqueado;
+    return {
+      code: "PIN_ERRADO",
+      message: restam <= 2 ? `PIN errado. ${restam === 1 ? "Resta 1 tentativa" : `Restam ${restam} tentativas`}.` : "PIN errado. Tente de novo.",
+    } as const;
+  }
+  banco.delete(errosDePin).where(chave).run();
+  return null;
+}
+
 /**
  * PIN só vale em aparelho que já entrou com e-mail e senha. Depois de cinco
  * erros da mesma pessoa no mesmo aparelho, só a senha dela libera de novo.
@@ -49,42 +78,12 @@ export function entrarComPin(banco: Banco) {
             throw new APIError("FORBIDDEN", { code: "APARELHO_NOVO", message: "Entre com e-mail e senha." });
           }
           const { pessoaId, pin } = ctx.body;
-          const guardado = banco.select().from(pins).where(eq(pins.pessoaId, pessoaId)).get();
-          const pessoa = guardado && (await ctx.context.internalAdapter.findUserById(pessoaId));
-          if (!guardado || !pessoa || !(pessoa as { ativo?: boolean }).ativo) {
+          const pessoa = await ctx.context.internalAdapter.findUserById(pessoaId);
+          if (!pessoa || !(pessoa as { ativo?: boolean }).ativo) {
             throw new APIError("UNAUTHORIZED", { code: "PIN_ERRADO", message: "PIN errado. Tente de novo." });
           }
-
-          // A tentativa conta antes de conferir, para pedidos simultâneos não passarem do limite.
-          const chave = and(eq(errosDePin.aparelhoId, aparelho.id), eq(errosDePin.pessoaId, pessoaId));
-          banco.insert(errosDePin).values({ aparelhoId: aparelho.id, pessoaId }).onConflictDoNothing().run();
-          const tentativa = banco
-            .update(errosDePin)
-            .set({ erros: sql`${errosDePin.erros} + 1` })
-            .where(and(chave, lt(errosDePin.erros, TENTATIVAS)))
-            .returning()
-            .get();
-          const bloqueado = () =>
-            new APIError("FORBIDDEN", {
-              code: "PIN_BLOQUEADO",
-              message: "PIN bloqueado neste aparelho. Entre com e-mail e senha.",
-            });
-          if (!tentativa) throw bloqueado();
-
-          const certo = await verifyPassword({ hash: guardado.hash, password: temperar(pin, ctx.context.secret) });
-          if (!certo) {
-            const restam = TENTATIVAS - tentativa.erros;
-            if (!restam) throw bloqueado();
-            throw new APIError("UNAUTHORIZED", {
-              code: "PIN_ERRADO",
-              message:
-                restam <= 2
-                  ? `PIN errado. ${restam === 1 ? "Resta 1 tentativa" : `Restam ${restam} tentativas`}.`
-                  : "PIN errado. Tente de novo.",
-            });
-          }
-
-          banco.delete(errosDePin).where(chave).run();
+          const problema = await conferirPin(banco, aparelho.id, pessoaId, pin, ctx.context.secret);
+          if (problema) throw new APIError(problema.code === "PIN_BLOQUEADO" ? "FORBIDDEN" : "UNAUTHORIZED", problema);
           banco
             .update(aparelhos)
             .set({ ultimaPessoaId: pessoaId, usadoEm: new Date() })

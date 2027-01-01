@@ -1,9 +1,11 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { abrirBanco, migrar, type Banco } from "@/db/conexao";
-import { aparelhos, session, user } from "@/db/schema";
+import { aparelhos, atividades, codigos, session, user } from "@/db/schema";
+import { cnpjValido, salvarLoja, verLoja } from "@/dominio/loja";
 import { auth } from "@/servidor/auth";
-import { salvarPessoa } from "@/servidor/pessoas";
+import { conferirCodigo, emTexto, gerarCodigo, passoDe, prepararCodigo } from "@/servidor/codigo";
+import { cadastrarPessoa, listarPessoas, mudarAcesso, salvarPessoa, trocarAcesso } from "@/servidor/pessoas";
 import { pinFraco } from "@/servidor/pin";
 
 process.env.BETTER_AUTH_SECRET = "chave-so-dos-testes-0123456789abcdef";
@@ -25,7 +27,7 @@ beforeEach(async () => {
 });
 
 let ip = 0;
-async function pedir(caminho: string, corpo: unknown, cookies = "") {
+async function pedir(caminho: string, corpo: unknown, cookies = "", outros: Record<string, string> = {}) {
   const r = await auth().handler(
     new Request(`http://localhost:3000/api/auth${caminho}`, {
       method: "POST",
@@ -34,6 +36,7 @@ async function pedir(caminho: string, corpo: unknown, cookies = "") {
         origin: "http://localhost:3000",
         "x-forwarded-for": `10.0.${++ip >> 8}.${ip & 255}`,
         cookie: cookies,
+        ...outros,
       },
       body: JSON.stringify(corpo),
     }),
@@ -103,4 +106,99 @@ it("ninguém cria conta pela internet", async () => {
 it("reconhece PIN fácil", () => {
   expect(["0000", "1234", "9876"].every(pinFraco)).toBe(true);
   expect(pinFraco("2580")).toBe(false);
+});
+
+describe("código de 6 números", () => {
+  const chave = process.env.BETTER_AUTH_SECRET!;
+  const senhaDaCamila = { email: "camila@exemplo.test", password: "senha-de-Camila" };
+  const ligar = async (passo = passoDe(new Date())) => {
+    const { texto } = (await prepararCodigo(banco, { id: ids[0], nome: "Camila" }, chave))!;
+    const segredo = Buffer.from([...texto].map((l) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(l).toString(2).padStart(5, "0")).join("").match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+    expect(await conferirCodigo(banco, ids[0], gerarCodigo(segredo, passo), chave)).toBe("certo");
+    return segredo;
+  };
+
+  it("gera os códigos do padrão RFC 6238", () => {
+    const segredo = Buffer.from("12345678901234567890");
+    const casos: [number, string][] = [[59, "287082"], [1111111109, "081804"], [1234567890, "005924"], [20000000000, "353130"]];
+    for (const [segundo, codigo] of casos) expect(gerarCodigo(segredo, passoDe(new Date(segundo * 1000)))).toBe(codigo);
+    expect(emTexto(segredo)).toBe("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+  });
+
+  it("aparelho novo pede o código; aparelho conhecido e a outra pessoa não", async () => {
+    const conhecido = aparelhoDe((await comSenha()).novos);
+    const segredo = await ligar();
+    const antes = banco.select().from(session).all().length;
+    const sem = await comSenha();
+    expect([sem.status, sem.corpo.code, sem.novos]).toEqual([401, "PEDE_CODIGO", []]);
+    const errado = await pedir("/sign-in/email", senhaDaCamila, "", { "x-codigo": "000000" });
+    expect([errado.status, errado.corpo.code]).toEqual([401, "CODIGO_ERRADO"]);
+    const usado = await pedir("/sign-in/email", senhaDaCamila, "", { "x-codigo": gerarCodigo(segredo, passoDe(new Date())) });
+    expect(usado.corpo.code, "o mesmo código não vale duas vezes").toBe("CODIGO_ERRADO");
+    expect(banco.select().from(session).all()).toHaveLength(antes);
+    const certo = await pedir("/sign-in/email", senhaDaCamila, "", { "x-codigo": gerarCodigo(segredo, passoDe(new Date()) + 1) });
+    expect(certo.status).toBe(200);
+    expect(aparelhoDe(certo.novos)).toBeTruthy();
+    expect((await comSenha("Camila", conhecido)).status).toBe(200);
+    expect((await pin(ids[0], "2580", conhecido)).status).toBe(200);
+    expect((await comSenha("Renata")).status).toBe(200);
+  });
+
+  it("senha errada não conta que o código existe, e cinco erros fazem esperar", async () => {
+    const segredo = await ligar();
+    expect((await pedir("/sign-in/email", { ...senhaDaCamila, password: "outra-senha-1" })).corpo.code).toBe("INVALID_EMAIL_OR_PASSWORD");
+    const agora = new Date();
+    const todas = await Promise.all(Array.from({ length: 8 }, () => conferirCodigo(banco, ids[0], "000000", chave, agora)));
+    expect(todas.filter((r) => r === "errado")).toHaveLength(4);
+    const proximo = gerarCodigo(segredo, passoDe(agora) + 1);
+    expect(await conferirCodigo(banco, ids[0], proximo, chave, agora)).toBe("espere");
+    const depois = new Date(agora.getTime() + 16 * 60_000);
+    expect(await conferirCodigo(banco, ids[0], gerarCodigo(segredo, passoDe(depois)), chave, depois)).toBe("certo");
+  });
+
+  it("não vale antes do primeiro código certo, e o segredo fica cifrado", async () => {
+    const { texto } = (await prepararCodigo(banco, { id: ids[0], nome: "Camila" }, chave))!;
+    expect((await comSenha()).status).toBe(200);
+    expect(JSON.stringify(banco.select().from(codigos).all())).not.toContain(texto);
+  });
+});
+
+describe("pessoas pela tela", () => {
+  const chave = process.env.BETTER_AUTH_SECRET!;
+  it("cadastra, troca o acesso e tira de quem saiu", async () => {
+    const nova = { nome: " Ana  Lima ", email: "Ana@Exemplo.test", senha: "senha-de-Ana", pin: "7391" };
+    await cadastrarPessoa(banco, nova, ids[0], chave);
+    await expect(cadastrarPessoa(banco, nova, ids[0], chave)).rejects.toThrow("Já existe uma pessoa com esse e-mail.");
+    await expect(cadastrarPessoa(banco, { ...nova, email: "b@b.test", pin: "1234" }, ids[0], chave)).rejects.toThrow("fácil de adivinhar");
+    await expect(cadastrarPessoa(banco, { ...nova, email: "b@b.test", senha: "curta" }, ids[0], chave)).rejects.toThrow("10 letras ou mais");
+    const entrada = await comSenha("Ana");
+    expect(entrada.status).toBe(200);
+    const ana = listarPessoas(banco).find((p) => p.nome === "Ana Lima")!;
+    expect(ana.vistoEm).toBeInstanceOf(Date);
+
+    await trocarAcesso(banco, { pessoaId: ana.id, senha: "", pin: "8462" }, ids[0], chave);
+    expect(banco.select().from(session).where(eq(session.userId, ana.id)).all()).toHaveLength(0);
+    const aparelho = aparelhoDe(entrada.novos);
+    expect((await pin(ana.id, "7391", aparelho)).status).toBe(401);
+    expect((await pin(ana.id, "8462", aparelho)).status).toBe(200);
+    expect((await comSenha("Ana")).status).toBe(200);
+
+    expect(() => mudarAcesso(banco, ids[0], false, ids[0])).toThrow("o próprio acesso");
+    mudarAcesso(banco, ana.id, false, ids[0]);
+    expect((await pin(ana.id, "8462", aparelho)).status).toBe(401);
+    mudarAcesso(banco, ana.id, true, ids[0]);
+    expect((await pin(ana.id, "8462", aparelho)).status).toBe(200);
+    expect(banco.select().from(atividades).all().map((a) => a.descricao)).toEqual([
+      "Cadastrou Ana Lima", "Trocou o PIN de Ana Lima", "Tirou o acesso de Ana Lima", "Devolveu o acesso de Ana Lima",
+    ]);
+  });
+});
+
+it("dados da loja: confere o CNPJ e anota o que mudou", () => {
+  expect(cnpjValido("11222333000181")).toBe(true);
+  expect(() => salvarLoja(banco, { cnpj: "11.222.333/0001-82" }, ids[0])).toThrow("Esse CNPJ não existe.");
+  salvarLoja(banco, { cnpj: "11222333000181", minimo: 5 }, ids[0]);
+  salvarLoja(banco, { minimo: 5 }, ids[0]);
+  expect(verLoja(banco)).toMatchObject({ nome: "Sovier", cnpj: "11.222.333/0001-81", minimo: 5, bloquear: true });
+  expect(banco.select().from(atividades).all().map((a) => a.descricao)).toEqual(["Mudou o CNPJ, o estoque mínimo padrão"]);
 });

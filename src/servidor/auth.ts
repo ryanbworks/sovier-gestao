@@ -5,7 +5,8 @@ import { nextCookies } from "better-auth/next-js";
 import { eq } from "drizzle-orm";
 import { banco } from "@/db/conexao";
 import * as schema from "@/db/schema";
-import { entrarComPin } from "./pin";
+import { exigirCodigo } from "./codigo";
+import { acharAparelho, COOKIE_DO_APARELHO, entrarComPin } from "./pin";
 
 const HORA = 60 * 60;
 
@@ -14,7 +15,7 @@ function criar() {
   return betterAuth({
     appName: "Sovier Gestão",
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
-    // Ninguém cria conta pela internet: as pessoas são cadastradas com `npm run pessoa`.
+    // Ninguém cria conta pela internet: as pessoas são cadastradas em Configurações ou com `npm run pessoa`.
     emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 10 },
     user: { additionalFields: { ativo: { type: "boolean", input: false, required: false } } },
     // Um dia de trabalho. No dia seguinte, pede o PIN de novo.
@@ -35,9 +36,15 @@ function criar() {
     databaseHooks: {
       session: {
         create: {
-          before: async (sessao) => {
+          before: async (sessao, ctx) => {
             const pessoa = db.select().from(schema.user).where(eq(schema.user.id, sessao.userId)).get();
             if (!pessoa?.ativo) return false;
+            if (ctx?.path === "/sign-in/email" && !acharAparelho(db, ctx.getCookie(COOKIE_DO_APARELHO))) {
+              await exigirCodigo(db, pessoa.id, ctx.headers?.get("x-codigo"), ctx.context.secret);
+            }
+          },
+          after: async (sessao) => {
+            db.update(schema.user).set({ vistoEm: new Date() }).where(eq(schema.user.id, sessao.userId)).run();
           },
         },
       },
