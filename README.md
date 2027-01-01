@@ -30,7 +30,7 @@ npm run pessoa       # pergunta nome, e-mail, senha e PIN
 |---|---|
 | `npm run dev` | Abre o sistema em modo de desenvolvimento |
 | `npm run checar` | Confere tipos, padrões e testes |
-| `npm run e2e` | Testa as telas em um navegador |
+| `npm run build` e `npm run e2e` | Monta o sistema e testa as telas em um navegador |
 | `npm run db:gerar` | Gera a migração depois de mudar `src/db/schema.ts` |
 | `npm run db:migrar` | Aplica as migrações no banco |
 
