@@ -10,7 +10,7 @@ Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Pro
 | Quero | Comando |
 |---|---|
 | Publicar o último commit | `./infra/publicar.sh` (uns 4 minutos; o sistema segue no ar e para só alguns segundos na troca) |
-| Cadastrar a primeira pessoa, ou resetar o acesso se ninguém conseguir entrar. Mostra um link para ela criar a senha e o PIN (no dia a dia, use Configurações) | `pct exec 117 -- /usr/local/bin/sovier-pessoa` |
+| Pegar o link da primeira pessoa (sistema vazio), ou resetar o acesso se ninguém conseguir entrar. Mostra um link para ela criar a senha e o PIN (no dia a dia, use Configurações) | `pct exec 117 -- /usr/local/bin/sovier-pessoa` |
 | Ver se o backup está bom | `pct exec 117 -- cat /backup/conferencia.txt` |
 | Conferir o backup agora | `pct exec 117 -- systemctl start sovier-conferir` |
 | Ver o que o sistema registrou | `pct exec 117 -- journalctl -u sovier -n 50` |
