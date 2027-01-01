@@ -42,21 +42,51 @@ test("dados da loja e pessoa nova com acesso próprio", async ({ page, browser }
   const lia = { nome: "Lia", email: "lia@exemplo.test", senha: "exemplo-lia-1", pin: "9081" };
   await nova.getByLabel("Nome").fill(lia.nome);
   await nova.getByLabel("E-mail").fill(lia.email);
-  await nova.getByLabel("Senha").fill(lia.senha);
-  await nova.getByLabel("PIN dela").fill(lia.pin);
   await nova.getByLabel("Seu PIN").fill("0000");
   await nova.getByRole("button", { name: "Cadastrar pessoa" }).click();
   await expect(nova.getByRole("alert")).toBeVisible();
   await foto(page, "config-pessoas");
   await nova.getByLabel("Seu PIN").fill(PESSOAS[0].pin);
   await nova.getByRole("button", { name: "Cadastrar pessoa" }).click();
-  await expect(page.getByText("Lia já pode entrar")).toBeVisible();
-
-  // Lia entra no aparelho dela e perde a entrada quando o acesso é tirado.
-  const outro = await browser.newContext({ storageState: undefined });
-  const dela = await outro.newPage();
-  await entrarComSenha(dela, lia);
+  const pronto = page.getByRole("region", { name: "Link de Lia pronto" });
+  await expect(pronto.getByRole("link", { name: "Mandar no WhatsApp" })).toHaveAttribute("href", /^https:\/\/wa\.me\/\?text=.*primeiro-acesso/);
+  const link = await pronto.getByLabel("Link de Lia").inputValue();
   const linha = page.getByRole("listitem").filter({ hasText: "Lia" });
+  await expect(linha).toContainText("Falta criar a senha e o PIN");
+  await foto(page, "config-link");
+
+  // No aparelho dela, Lia cria a senha e o PIN e já entra. O link não serve de novo.
+  const outro = await browser.newContext({ storageState: undefined, viewport: { width: 390, height: 844 } });
+  const dela = await outro.newPage();
+  await abrir(dela, link);
+  await expect(dela.getByLabel("Seu e-mail de entrada")).toHaveValue(lia.email);
+  await dela.getByLabel("Crie uma senha").fill(lia.senha);
+  await dela.getByLabel("Crie um PIN").fill("1234");
+  await dela.getByRole("button", { name: "Criar e entrar" }).click();
+  await expect(dela.locator("form").getByRole("alert")).toContainText("fácil de adivinhar");
+  await semRolagemLateral(dela);
+  await foto(dela, "primeiro-acesso");
+  await dela.getByLabel("Crie um PIN").fill(lia.pin);
+  await dela.getByRole("button", { name: "Criar e entrar" }).click();
+  await expect(dela.getByRole("heading", { name: /feira|sábado|domingo/i })).toBeVisible();
+  await dela.goto(link);
+  await expect(dela.getByRole("heading", { name: "Este link não vale mais" })).toBeVisible();
+  await foto(dela, "link-usado");
+
+  // Resetar tira ela na hora. O link novo volta a dar acesso.
+  await linha.getByRole("button", { name: /Novo link|Resetar senha e PIN/ }).click();
+  await linha.getByLabel("Seu PIN").fill(PESSOAS[0].pin);
+  await linha.getByRole("form").getByRole("button").first().click();
+  await expect(pronto.getByLabel("Link de Lia")).not.toHaveValue(link);
+  await dela.goto("/estoque");
+  await expect(dela).toHaveURL(/\/entrar/);
+  await abrir(dela, await pronto.getByLabel("Link de Lia").inputValue());
+  await dela.getByLabel("Crie uma senha").fill(`${lia.senha}-2`);
+  await dela.getByLabel("Crie um PIN").fill("5813");
+  await dela.getByRole("button", { name: "Criar e entrar" }).click();
+  await expect(dela.getByRole("heading", { name: /feira|sábado|domingo/i })).toBeVisible();
+
+  // E perde a entrada quando o acesso é tirado.
   await linha.getByRole("button", { name: "Tirar acesso" }).click();
   await linha.getByLabel("Seu PIN").fill(PESSOAS[0].pin);
   await linha.getByRole("form").getByRole("button", { name: "Tirar acesso" }).click();

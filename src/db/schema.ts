@@ -67,6 +67,13 @@ export const pins = sqliteTable("pins", {
   hash: text("hash").notNull(),
 });
 
+/** Link para a pessoa criar a própria senha e o próprio PIN. Um por pessoa: o novo apaga o anterior. */
+export const convites = sqliteTable("convites", {
+  pessoaId: text("pessoa_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  tokenHash: text("token_hash").notNull().unique(),
+  venceEm: momento("vence_em").notNull(),
+});
+
 /** Computador ou celular que já entrou uma vez com e-mail e senha. */
 export const aparelhos = sqliteTable("aparelhos", {
   id: integer("id").primaryKey({ autoIncrement: true }),

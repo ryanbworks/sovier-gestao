@@ -1,48 +1,40 @@
-// Cria uma pessoa ou troca a senha e o PIN dela. A senha e o PIN não aparecem na tela.
+// Cadastra uma pessoa ou reseta o acesso dela e mostra o link para ela criar a senha e o PIN.
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
-import { Writable } from "node:stream";
+import { eq } from "drizzle-orm";
 import { banco, migrar } from "@/db/conexao";
-import { salvarPessoa } from "@/servidor/pessoas";
-import { pinFraco } from "@/servidor/pin";
+import { user } from "@/db/schema";
+import { ErroDaLoja } from "@/dominio/erro";
+import { desligarCodigo } from "@/servidor/codigo";
+import { cadastrarPessoa, DIAS_DO_CONVITE, resetarAcesso } from "@/servidor/pessoas";
 
-let mudo = false;
-const saida = new Writable({
-  write(pedaco, codificacao, pronto) {
-    if (!mudo) stdout.write(pedaco, codificacao as BufferEncoding);
-    pronto();
-  },
-});
-const terminal = createInterface({ input: stdin, output: saida, terminal: true });
-
-async function perguntar(pergunta: string, confere: (r: string) => string | false, escondido = false) {
-  for (;;) {
-    // A pergunta sai na hora. Só o que for digitado depois fica escondido.
-    const espera = terminal.question(pergunta);
-    mudo = escondido;
-    const resposta = await espera;
-    mudo = false;
-    if (escondido) stdout.write("\n");
-    const problema = confere(resposta.trim());
-    if (!problema) return resposta.trim();
-    console.log(problema);
-  }
-}
-
-const chave = process.env.BETTER_AUTH_SECRET;
-if (!chave) throw new Error("Falta o BETTER_AUTH_SECRET. Rode npm run preparar.");
-
-const nome = await perguntar("Nome: ", (r) => !r && "Digite o nome.");
-const email = await perguntar("E-mail: ", (r) => !/^\S+@\S+\.\S+$/.test(r) && "Digite um e-mail completo.");
-const senha = await perguntar("Senha (10 letras ou mais): ", (r) => r.length < 10 && "Senha curta.", true);
-await perguntar("Repita a senha: ", (r) => r !== senha && "Não bateu com a primeira.", true);
-const pin = await perguntar(
-  "PIN de 4 números: ",
-  (r) => (!/^\d{4}$/.test(r) && "Use 4 números.") || (pinFraco(r) && "Muito fácil de adivinhar."),
-  true,
-);
-terminal.close();
-
+if (!process.env.BETTER_AUTH_URL) throw new Error("Falta o BETTER_AUTH_URL. Rode npm run preparar.");
+const terminal = createInterface({ input: stdin, output: stdout });
 migrar(banco());
-const { nova } = await salvarPessoa(banco(), { nome, email, senha, pin }, chave);
-console.log(nova ? `${nome} já pode entrar.` : `Senha e PIN de ${nome} trocados.`);
+
+const pessoas = banco().select().from(user).all();
+if (pessoas.length) console.log(`\nJá cadastradas:\n${pessoas.map((p, i) => `  ${i + 1}. ${p.name}${p.ativo ? "" : " (sem acesso)"}`).join("\n")}\n`);
+const escolha = pessoas.length ? (await terminal.question("Número de quem vai resetar, ou Enter para cadastrar outra: ")).trim() : "";
+
+try {
+  let link: string;
+  if (escolha) {
+    const pessoa = pessoas[Number(escolha) - 1];
+    if (!pessoa) throw new ErroDaLoja("Esse número não está na lista. Nada mudou.");
+    const sim = (await terminal.question(`A senha e o PIN de ${pessoa.name} param de valer agora. Continuar? (s/n) `)).trim().toLowerCase();
+    if (!sim.startsWith("s")) throw new ErroDaLoja("Nada mudou.");
+    banco().update(user).set({ ativo: true }).where(eq(user.id, pessoa.id)).run();
+    // Quem cuida do servidor usa isto também quando ela perde o celular.
+    desligarCodigo(banco(), pessoa.id);
+    link = resetarAcesso(banco(), pessoa.id);
+  } else {
+    const nome = await terminal.question("Nome: ");
+    link = cadastrarPessoa(banco(), { nome, email: await terminal.question("E-mail: ") });
+  }
+  console.log(`\nMande este link só para ela. Vale por ${DIAS_DO_CONVITE} dias e funciona uma vez:\n\n${link}\n`);
+} catch (erro) {
+  if (!(erro instanceof ErroDaLoja)) throw erro;
+  console.log(erro.message);
+  process.exitCode = 1;
+}
+terminal.close();

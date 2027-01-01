@@ -6,7 +6,7 @@ import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { quando } from "@/dominio/data";
 import { verLoja } from "@/dominio/loja";
 import { temCodigo } from "@/servidor/codigo";
-import { listarPessoas } from "@/servidor/pessoas";
+import { DIAS_DO_CONVITE, listarPessoas } from "@/servidor/pessoas";
 import { exigirPessoa } from "@/servidor/sessao";
 import { Codigo } from "./Codigo";
 import { DadosDaLoja, Interruptor, Minimo } from "./Loja";
@@ -63,7 +63,8 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
             <p className="mb-1.5 text-cinza">Cada pessoa entra com o próprio acesso e vê tudo, com custo e lucro. O nome dela fica em toda venda e movimentação.</p>
             <Pessoas
               eu={pessoa.id}
-              pessoas={listarPessoas(banco()).map(({ vistoEm, ...p }) => ({ ...p, visto: p.id === pessoa.id ? "Neste aparelho agora" : vistoEm ? `Última entrada ${quando(vistoEm)}` : "Ainda não entrou" }))}
+              dias={DIAS_DO_CONVITE}
+              pessoas={listarPessoas(banco()).map(({ vistoEm, ...p }) => ({ ...p, visto: p.id === pessoa.id ? "Neste aparelho agora" : p.semAcesso ? "Falta criar a senha e o PIN" : vistoEm ? `Última entrada ${quando(vistoEm)}` : "Ainda não entrou" }))}
             />
           </section>
         )}

@@ -215,7 +215,7 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
         <p role="status" className="rounded-2xl bg-menu px-4.5 py-3.5">
           {modo === "codigo"
             ? "Peça para a outra pessoa da loja desligar o seu código em Configurações, Usuários e permissões."
-            : `Peça para a outra pessoa da loja criar ${modo === "pin" ? "um PIN novo" : "uma senha nova"} em Configurações, Usuários e permissões.`}
+            : `${modo === "pin" ? "Você pode entrar com e-mail e senha. Se também esqueceu a senha, peça" : "Peça"} para a outra pessoa da loja mandar um link novo em Configurações, Usuários e permissões.`}
         </p>
       )}
     </form>

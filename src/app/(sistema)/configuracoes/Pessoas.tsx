@@ -2,18 +2,22 @@
 
 import { useState, type ReactNode } from "react";
 import { useAviso } from "@/componentes/Avisos";
+import { Copiar } from "@/componentes/Copiar";
 import { useEnviar } from "@/componentes/enviar";
 import { Icone } from "@/componentes/Icone";
-import { desligarCodigoDe, ligarOuDesligar, mudarSenhaOuPin, novaPessoa } from "./acoes";
+import { desligarCodigoDe, ligarOuDesligar, mudarSenhaOuPin, novaPessoa, novoLink } from "./acoes";
 
-type Pessoa = { id: string; nome: string; email: string; ativo: boolean; visto: string; codigo: boolean };
+type Pessoa = { id: string; nome: string; email: string; ativo: boolean; visto: string; codigo: boolean; semAcesso: boolean };
 type Aberto = { id: string; o: "acesso" | "situacao" | "codigo" } | { id: "nova"; o: "nova" } | null;
 
-export function Pessoas({ pessoas, eu }: { pessoas: Pessoa[]; eu: string }) {
+export function Pessoas({ pessoas, eu, dias }: { pessoas: Pessoa[]; eu: string; dias: number }) {
   const [aberto, setAberto] = useState<Aberto>(null);
+  /** O link só aparece agora: no banco ele não fica guardado. */
+  const [pronto, setPronto] = useState<Pronto | null>(null);
   const fechar = () => setAberto(null);
   return (
     <>
+      {pronto && <LinkPronto key={pronto.link} {...pronto} dias={dias} fechar={() => setPronto(null)} />}
       <ul className="border-b border-linha">
         {pessoas.map((p) => {
           const abrir = (o: "acesso" | "situacao" | "codigo") => setAberto(aberto?.id === p.id && aberto.o === o ? null : { id: p.id, o });
@@ -28,9 +32,11 @@ export function Pessoas({ pessoas, eu }: { pessoas: Pessoa[]; eu: string }) {
                   <div className="text-cinza max-md:text-sm">{p.ativo ? p.visto : "Sem acesso"}</div>
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-md:w-full">
-                  <button type="button" aria-expanded={aberto?.id === p.id && aberto.o === "acesso"} onClick={() => abrir("acesso")} className="chip min-h-11">
-                    Trocar PIN ou senha
-                  </button>
+                  {(p.id === eu || p.ativo) && (
+                    <button type="button" aria-expanded={aberto?.id === p.id && aberto.o === "acesso"} onClick={() => abrir("acesso")} className="chip min-h-11">
+                      {p.id === eu ? "Trocar PIN ou senha" : p.semAcesso ? "Novo link" : "Resetar senha e PIN"}
+                    </button>
+                  )}
                   {p.id !== eu && p.codigo && (
                     <button type="button" aria-expanded={aberto?.id === p.id && aberto.o === "codigo"} onClick={() => abrir("codigo")} className="chip min-h-11">
                       Desligar código
@@ -43,7 +49,20 @@ export function Pessoas({ pessoas, eu }: { pessoas: Pessoa[]; eu: string }) {
                   )}
                 </div>
               </div>
-              {aberto?.id === p.id && aberto.o === "acesso" && <TrocarAcesso pessoa={p} eu={p.id === eu} fechar={fechar} />}
+              {aberto?.id === p.id && aberto.o === "acesso" && p.id === eu && <TrocarAcesso fechar={fechar} />}
+              {aberto?.id === p.id && aberto.o === "acesso" && p.id !== eu && (
+                <Confirmar
+                  texto={
+                    p.semAcesso
+                      ? `O link anterior para de valer, e você manda este para ${p.nome}.`
+                      : `A senha e o PIN de ${p.nome} param de valer agora, em todos os aparelhos. Você manda um link, e ela cria outros.`
+                  }
+                  botao={p.semAcesso ? "Novo link" : "Resetar senha e PIN"}
+                  acao={(meuPin) => novoLink(p.id, meuPin)}
+                  aoFazer={({ link }) => setPronto({ nome: p.nome, link })}
+                  fechar={fechar}
+                />
+              )}
               {aberto?.id === p.id && aberto.o === "situacao" && (
                 <Confirmar
                   texto={p.ativo ? `${p.nome} sai de todos os aparelhos e não entra mais. O que ela já fez continua com o nome dela.` : `${p.nome} volta a entrar com a senha e o PIN que já tinha.`}
@@ -67,7 +86,7 @@ export function Pessoas({ pessoas, eu }: { pessoas: Pessoa[]; eu: string }) {
         })}
       </ul>
       {aberto?.o === "nova" ? (
-        <Nova fechar={fechar} />
+        <Nova fechar={fechar} aoFazer={setPronto} />
       ) : (
         <button type="button" onClick={() => setAberto({ id: "nova", o: "nova" })} className="botao botao-linha mt-2 justify-self-start">
           <Icone nome="mais" tamanho={18} />
@@ -75,6 +94,33 @@ export function Pessoas({ pessoas, eu }: { pessoas: Pessoa[]; eu: string }) {
         </button>
       )}
     </>
+  );
+}
+
+type Pronto = { nome: string; link: string };
+
+function LinkPronto({ nome, link, dias, fechar }: Pronto & { dias: number; fechar: () => void }) {
+  const mensagem = `Oi, ${nome}! Este é o seu acesso ao Sovier Gestão. Abra o link e crie a sua senha e o seu PIN. Ele vale por ${dias} dias e só funciona uma vez, então não passe para ninguém.\n\n${link}`;
+  return (
+    <section aria-labelledby="link-pronto" className="surge mb-3 grid gap-4 border border-linha bg-painel p-4.5">
+      <div className="grid gap-1">
+        <h3 id="link-pronto" className="font-bold">
+          Link de {nome} pronto
+        </h3>
+        <p className="max-w-[60ch]">Mande só para ela. {nome} abre, cria a senha e o PIN e já entra. O link vale por {dias} dias, funciona uma vez e não aparece de novo depois que você fechar aqui.</p>
+      </div>
+      <input readOnly aria-label={`Link de ${nome}`} value={link} onFocus={(e) => e.target.select()} className="campo" />
+      <div className="flex flex-wrap gap-2">
+        <a href={`https://wa.me/?text=${encodeURIComponent(mensagem)}`} target="_blank" rel="noreferrer" className="botao botao-cheio">
+          <Icone nome="conversa" tamanho={18} />
+          Mandar no WhatsApp
+        </a>
+        <Copiar texto={link} nome="Copiar link" feito="Link copiado" />
+        <button type="button" onClick={fechar} className="botao botao-limpo">
+          Fechar
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -119,30 +165,28 @@ function Quadro({ rotulo, erro, enviando, botao, fechar, aoEnviar, children }: {
   );
 }
 
-function TrocarAcesso({ pessoa: p, eu, fechar }: { pessoa: Pessoa; eu: boolean; fechar: () => void }) {
-  const avisar = useAviso();
+function TrocarAcesso({ fechar }: { fechar: () => void }) {
   const { erro, enviando, enviar } = useEnviar();
   const [pin, setPin] = useState("");
   const [senha, setSenha] = useState("");
   const [meuPin, setMeuPin] = useState("");
   return (
     <Quadro
-      rotulo={`Trocar acesso de ${p.nome}`}
+      rotulo="Trocar o meu acesso"
       botao="Salvar"
       erro={erro}
       enviando={enviando}
       fechar={fechar}
       aoEnviar={() =>
-        enviar(() => mudarSenhaOuPin({ pessoaId: p.id, senha, pin, meuPin }), () => {
+        enviar(
+          () => mudarSenhaOuPin({ senha, pin, meuPin }),
           // Quem troca o próprio acesso entra de novo com ele.
           // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a recarga completa é de propósito
-          if (eu) return window.location.assign("/entrar");
-          avisar({ texto: `Acesso de ${p.nome} trocado` });
-          fechar();
-        })
+          () => window.location.assign("/entrar"),
+        )
       }
     >
-      <p>{eu ? "Preencha o que quer trocar. Depois você entra de novo com o acesso novo." : `Preencha o que quer trocar. ${p.nome} precisa entrar de novo.`}</p>
+      <p>Preencha o que quer trocar. Depois você entra de novo com o acesso novo.</p>
       <div className="grid gap-4 md:grid-cols-3">
         <Pin nome="PIN novo" valor={pin} mudar={setPin} ajuda="4 números" />
         <label className="rotulo">
@@ -150,13 +194,15 @@ function TrocarAcesso({ pessoa: p, eu, fechar }: { pessoa: Pessoa; eu: boolean; 
           <input type="password" autoComplete="new-password" maxLength={128} value={senha} onChange={(e) => setSenha(e.target.value)} className="campo" />
           <span className="font-normal text-cinza">10 letras ou mais</span>
         </label>
-        <Pin nome={eu ? "Seu PIN atual" : "Seu PIN"} valor={meuPin} mudar={setMeuPin} ajuda="Para confirmar que é você" />
+        <Pin nome="Seu PIN atual" valor={meuPin} mudar={setMeuPin} ajuda="Para confirmar que é você" />
       </div>
     </Quadro>
   );
 }
 
-function Confirmar({ texto, botao, acao, feito, fechar }: { texto: string; botao: string; acao: (meuPin: string) => Promise<{ erro?: string }>; feito: string; fechar: () => void }) {
+type Feito<T> = (T & { erro?: undefined }) | { erro: string };
+
+function Confirmar<T extends object>({ texto, botao, acao, feito, aoFazer, fechar }: { texto: string; botao: string; acao: (meuPin: string) => Promise<Feito<T>>; feito?: string; aoFazer?: (r: T) => void; fechar: () => void }) {
   const avisar = useAviso();
   const { erro, enviando, enviar } = useEnviar();
   const [meuPin, setMeuPin] = useState("");
@@ -168,8 +214,9 @@ function Confirmar({ texto, botao, acao, feito, fechar }: { texto: string; botao
       enviando={enviando}
       fechar={fechar}
       aoEnviar={() =>
-        enviar(() => acao(meuPin), () => {
-          avisar({ texto: feito });
+        enviar(() => acao(meuPin), (r) => {
+          if (feito) avisar({ texto: feito });
+          aoFazer?.(r);
           fechar();
         })
       }
@@ -182,10 +229,9 @@ function Confirmar({ texto, botao, acao, feito, fechar }: { texto: string; botao
   );
 }
 
-function Nova({ fechar }: { fechar: () => void }) {
-  const avisar = useAviso();
+function Nova({ fechar, aoFazer }: { fechar: () => void; aoFazer: (p: Pronto) => void }) {
   const { erro, enviando, enviar } = useEnviar();
-  const [d, setD] = useState({ nome: "", email: "", senha: "", pin: "", meuPin: "" });
+  const [d, setD] = useState({ nome: "", email: "", meuPin: "" });
   const por = (mudanca: Partial<typeof d>) => setD({ ...d, ...mudanca });
   return (
     <Quadro
@@ -195,13 +241,16 @@ function Nova({ fechar }: { fechar: () => void }) {
       enviando={enviando}
       fechar={fechar}
       aoEnviar={() =>
-        enviar(() => novaPessoa(d), () => {
-          avisar({ texto: `${d.nome.trim()} já pode entrar` });
+        enviar(() => novaPessoa(d), ({ link }) => {
+          aoFazer({ nome: d.nome.trim(), link });
           fechar();
         })
       }
     >
-      <h3 className="font-bold">Nova pessoa</h3>
+      <div className="grid gap-1">
+        <h3 className="font-bold">Nova pessoa</h3>
+        <p className="max-w-[60ch]">Você recebe um link para mandar. A própria pessoa cria a senha e o PIN.</p>
+      </div>
       <div className="grid gap-4 md:grid-cols-2">
         <label className="rotulo">
           Nome
@@ -211,12 +260,6 @@ function Nova({ fechar }: { fechar: () => void }) {
           E-mail
           <input type="email" value={d.email} maxLength={120} autoComplete="off" onChange={(e) => por({ email: e.target.value })} className="campo" />
         </label>
-        <label className="rotulo">
-          Senha
-          <input type="password" value={d.senha} maxLength={128} autoComplete="new-password" onChange={(e) => por({ senha: e.target.value })} className="campo" />
-          <span className="font-normal text-cinza">10 letras ou mais. Só é usada em aparelho novo.</span>
-        </label>
-        <Pin nome="PIN dela" valor={d.pin} mudar={(pin) => por({ pin })} ajuda="4 números, para o dia a dia" />
         <Pin nome="Seu PIN" valor={d.meuPin} mudar={(meuPin) => por({ meuPin })} ajuda="Para confirmar que é você" />
       </div>
     </Quadro>

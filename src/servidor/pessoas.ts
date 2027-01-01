@@ -1,14 +1,15 @@
+import { createHash, randomBytes } from "node:crypto";
 import { hashPassword } from "better-auth/crypto";
 import { generateId } from "better-auth";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, isNotNull } from "drizzle-orm";
 import type { Banco } from "@/db/conexao";
-import { account, atividades, codigos, errosDePin, pins, session, user } from "@/db/schema";
+import { account, atividades, codigos, convites, errosDePin, pins, session, user } from "@/db/schema";
 import { ErroDaLoja } from "@/dominio/erro";
 import { guardarPin, pinFraco } from "./pin";
 
 type Dados = { nome: string; email: string; senha: string; pin: string };
 
-/** Cria a pessoa ou, se o e-mail já existe, troca nome, senha e PIN e encerra as sessões abertas. */
+/** Só para o banco de exemplo e os testes, que precisam de gente pronta. Na loja, cada uma cria o próprio acesso pelo link. */
 export async function salvarPessoa(banco: Banco, dados: Dados, chave: string) {
   const email = dados.email.trim().toLowerCase();
   const [senha, pin] = await Promise.all([hashPassword(dados.senha), guardarPin(dados.pin, chave)]);
@@ -23,8 +24,6 @@ export async function salvarPessoa(banco: Banco, dados: Dados, chave: string) {
         .run();
       tx.delete(session).where(eq(session.userId, id)).run();
       tx.delete(errosDePin).where(eq(errosDePin.pessoaId, id)).run();
-      // Quem cuida do servidor usa isto também quando ela perde o celular.
-      tx.delete(codigos).where(eq(codigos.pessoaId, id)).run();
     } else {
       tx.insert(user).values({ id, name: dados.nome, email, emailVerified: true }).run();
       tx.insert(account)
@@ -46,17 +45,32 @@ function conferirPinNovo(pin: string) {
 }
 const anotar = (banco: Banco, pessoaId: string, descricao: string) => banco.insert(atividades).values({ pessoaId, descricao }).run();
 
-/** Pela tela, e-mail repetido é erro: trocar o acesso de alguém tem caminho próprio. */
-export async function cadastrarPessoa(banco: Banco, dados: Dados, quem: string, chave: string) {
+/** Dias que o link de primeiro acesso vale. */
+export const DIAS_DO_CONVITE = 3;
+const resumo = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** O link só aparece uma vez. No banco fica o resumo, que não serve para entrar. */
+function convidar(banco: Pick<Banco, "insert">, pessoaId: string) {
+  const token = randomBytes(32).toString("base64url");
+  const novo = { tokenHash: resumo(token), venceEm: new Date(Date.now() + DIAS_DO_CONVITE * 24 * 60 * 60 * 1000) };
+  banco.insert(convites).values({ pessoaId, ...novo }).onConflictDoUpdate({ target: convites.pessoaId, set: novo }).run();
+  return `${process.env.BETTER_AUTH_URL}/primeiro-acesso/${token}`;
+}
+
+/** Cadastra sem senha nem PIN e devolve o link para ela criar os dois. */
+export function cadastrarPessoa(banco: Banco, dados: { nome: string; email: string }, quem?: string) {
   const nome = dados.nome.trim().replace(/\s+/g, " ");
   const email = dados.email.trim().toLowerCase();
   if (!nome || nome.length > 40) throw new ErroDaLoja("Diga o nome dela, com até 40 letras.");
   if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 120) throw new ErroDaLoja("Digite um e-mail completo.");
-  conferirSenha(dados.senha);
-  conferirPinNovo(dados.pin);
-  if (banco.select().from(user).where(eq(user.email, email)).get()) throw new ErroDaLoja("Já existe uma pessoa com esse e-mail.");
-  await salvarPessoa(banco, { ...dados, nome, email }, chave);
-  anotar(banco, quem, `Cadastrou ${nome}`);
+  return banco.transaction((tx) => {
+    if (tx.select().from(user).where(eq(user.email, email)).get()) throw new ErroDaLoja("Já existe uma pessoa com esse e-mail.");
+    const id = generateId();
+    tx.insert(user).values({ id, name: nome, email, emailVerified: true }).run();
+    tx.insert(account).values({ id: generateId(), userId: id, accountId: id, providerId: "credential" }).run();
+    tx.insert(atividades).values({ pessoaId: quem ?? id, descricao: quem ? `Cadastrou ${nome}` : "Teve o acesso criado pelo servidor" }).run();
+    return convidar(tx, id);
+  });
 }
 
 const acharPessoa = (banco: Banco, id: string) => {
@@ -65,9 +79,54 @@ const acharPessoa = (banco: Banco, id: string) => {
   return pessoa;
 };
 
-/** Troca a senha, o PIN ou os dois. Ela sai de todos os aparelhos em que estiver. */
-export async function trocarAcesso(banco: Banco, d: { pessoaId: string; senha: string; pin: string }, quem: string, chave: string) {
-  const pessoa = acharPessoa(banco, d.pessoaId);
+/** A senha e o PIN param de valer na hora, em todos os aparelhos, e ela cria outros pelo link. */
+export function resetarAcesso(banco: Banco, pessoaId: string, quem?: string) {
+  const pessoa = acharPessoa(banco, pessoaId);
+  if (pessoaId === quem) throw new ErroDaLoja("Para o seu acesso, use Trocar PIN ou senha.");
+  if (!pessoa.ativo) throw new ErroDaLoja(`${pessoa.name} está sem acesso. Devolva o acesso primeiro.`);
+  return banco.transaction((tx) => {
+    tx.update(account).set({ password: null, updatedAt: new Date() }).where(and(eq(account.userId, pessoaId), eq(account.providerId, "credential"))).run();
+    tx.delete(pins).where(eq(pins.pessoaId, pessoaId)).run();
+    tx.delete(errosDePin).where(eq(errosDePin.pessoaId, pessoaId)).run();
+    tx.delete(session).where(eq(session.userId, pessoaId)).run();
+    tx.insert(atividades).values({ pessoaId: quem ?? pessoaId, descricao: quem ? `Resetou o acesso de ${pessoa.name}` : "Teve o acesso resetado pelo servidor" }).run();
+    return convidar(tx, pessoaId);
+  });
+}
+
+/** De quem é o link, se ele ainda vale. */
+export function lerConvite(banco: Banco, token: string) {
+  return banco
+    .select({ id: user.id, nome: user.name, email: user.email })
+    .from(convites)
+    .innerJoin(user, eq(user.id, convites.pessoaId))
+    .where(and(eq(convites.tokenHash, resumo(token)), gt(convites.venceEm, new Date()), eq(user.ativo, true)))
+    .get();
+}
+
+const CONVITE_VENCIDO = "Este link não vale mais. Se você já criou a senha, é só entrar. Se não, peça um link novo.";
+
+/** O link vale uma vez: some na mesma hora em que a senha e o PIN são gravados. */
+export async function criarAcesso(banco: Banco, token: string, d: { senha: string; pin: string }, chave: string) {
+  // Confere antes de fazer a conta da senha, que é pesada de propósito. Link inventado não dá trabalho ao servidor.
+  if (!lerConvite(banco, token)) throw new ErroDaLoja(CONVITE_VENCIDO);
+  conferirSenha(d.senha);
+  conferirPinNovo(d.pin);
+  const [senha, pin] = await Promise.all([hashPassword(d.senha), guardarPin(d.pin, chave)]);
+  return banco.transaction((tx) => {
+    const pessoa = lerConvite(tx as unknown as Banco, token);
+    if (!pessoa) throw new ErroDaLoja(CONVITE_VENCIDO);
+    tx.delete(convites).where(eq(convites.pessoaId, pessoa.id)).run();
+    tx.update(account).set({ password: senha, updatedAt: new Date() }).where(and(eq(account.userId, pessoa.id), eq(account.providerId, "credential"))).run();
+    tx.insert(pins).values({ pessoaId: pessoa.id, hash: pin }).onConflictDoUpdate({ target: pins.pessoaId, set: { hash: pin } }).run();
+    tx.insert(atividades).values({ pessoaId: pessoa.id, descricao: "Criou a própria senha e o PIN" }).run();
+    return pessoa.email;
+  });
+}
+
+/** Cada uma troca só o próprio acesso. Ela sai de todos os aparelhos em que estiver. */
+export async function trocarAcesso(banco: Banco, pessoaId: string, d: { senha: string; pin: string }, chave: string) {
+  const pessoa = acharPessoa(banco, pessoaId);
   if (!d.senha && !d.pin) throw new ErroDaLoja("Digite o PIN novo ou a senha nova.");
   if (d.senha) conferirSenha(d.senha);
   if (d.pin) conferirPinNovo(d.pin);
@@ -82,7 +141,7 @@ export async function trocarAcesso(banco: Banco, d: { pessoaId: string; senha: s
     }
     tx.delete(session).where(eq(session.userId, pessoa.id)).run();
   });
-  anotar(banco, quem, `Trocou ${[pin && "o PIN", senha && "a senha"].filter(Boolean).join(" e ")} de ${pessoa.name}`);
+  anotar(banco, pessoaId, `Trocou ${[pin && "o próprio PIN", senha && "a própria senha"].filter(Boolean).join(" e ")}`);
 }
 
 /** Ninguém tira o próprio acesso, então sempre sobra alguém. O que ela já fez continua com o nome dela. */
@@ -92,6 +151,7 @@ export function mudarAcesso(banco: Banco, pessoaId: string, ativo: boolean, quem
   if (pessoa.ativo === ativo) return;
   banco.transaction((tx) => {
     tx.update(user).set({ ativo, updatedAt: new Date() }).where(eq(user.id, pessoaId)).run();
+    tx.delete(convites).where(eq(convites.pessoaId, pessoaId)).run();
     tx.delete(session).where(eq(session.userId, pessoaId)).run();
   });
   anotar(banco, quem, `${ativo ? "Devolveu" : "Tirou"} o acesso de ${pessoa.name}`);
@@ -100,10 +160,11 @@ export function mudarAcesso(banco: Banco, pessoaId: string, ativo: boolean, quem
 export function listarPessoas(banco: Banco) {
   const comCodigo = new Set(banco.select().from(codigos).where(isNotNull(codigos.ligadoEm)).all().map((c) => c.pessoaId));
   return banco
-    .select({ id: user.id, nome: user.name, email: user.email, ativo: user.ativo, vistoEm: user.vistoEm })
+    .select({ id: user.id, nome: user.name, email: user.email, ativo: user.ativo, vistoEm: user.vistoEm, pin: pins.pessoaId })
     .from(user)
+    .leftJoin(pins, eq(pins.pessoaId, user.id))
     .orderBy(desc(user.ativo), asc(user.name))
     .all()
-    .map((p) => ({ ...p, codigo: comCodigo.has(p.id) }));
+    .map(({ pin, ...p }) => ({ ...p, codigo: comCodigo.has(p.id), semAcesso: !pin }));
 }
 export type PessoaDaLoja = ReturnType<typeof listarPessoas>[number];

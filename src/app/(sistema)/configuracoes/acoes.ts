@@ -7,7 +7,7 @@ import { ErroDaLoja } from "@/dominio/erro";
 import { salvarLoja } from "@/dominio/loja";
 import { tentar } from "@/servidor/acao";
 import { conferirCodigo, desligarCodigo, prepararCodigo, RECADO_DO_CODIGO, temCodigo } from "@/servidor/codigo";
-import { cadastrarPessoa, mudarAcesso, trocarAcesso } from "@/servidor/pessoas";
+import { cadastrarPessoa, mudarAcesso, resetarAcesso, trocarAcesso } from "@/servidor/pessoas";
 import { acharAparelho, conferirPin, COOKIE_DO_APARELHO } from "@/servidor/pin";
 
 const Texto = z.string().max(200);
@@ -35,22 +35,28 @@ export async function salvarConfiguracao(mudanca: z.infer<typeof Loja>) {
   });
 }
 
-const Nova = z.object({ nome: Texto, email: Texto, senha: Texto, pin: Pin, meuPin: Pin });
+const Nova = z.object({ nome: Texto, email: Texto, meuPin: Pin });
 export async function novaPessoa(dados: z.infer<typeof Nova>) {
   return tentar(async (quem) => {
     const { meuPin, ...pessoa } = Nova.parse(dados);
     await confirmar(quem.id, meuPin);
-    await cadastrarPessoa(banco(), pessoa, quem.id, chave());
-    return {};
+    return { link: cadastrarPessoa(banco(), pessoa, quem.id) };
   });
 }
 
-const Acesso = z.object({ pessoaId: Id, senha: Texto, pin: Pin, meuPin: Pin });
+export async function novoLink(pessoaId: string, meuPin: string) {
+  return tentar(async (quem) => {
+    await confirmar(quem.id, Pin.parse(meuPin));
+    return { link: resetarAcesso(banco(), Id.parse(pessoaId), quem.id) };
+  });
+}
+
+const Acesso = z.object({ senha: Texto, pin: Pin, meuPin: Pin });
 export async function mudarSenhaOuPin(dados: z.infer<typeof Acesso>) {
   return tentar(async (quem) => {
     const { meuPin, ...d } = Acesso.parse(dados);
     await confirmar(quem.id, meuPin);
-    await trocarAcesso(banco(), d, quem.id, chave());
+    await trocarAcesso(banco(), quem.id, d, chave());
     return {};
   });
 }

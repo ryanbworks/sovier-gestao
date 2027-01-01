@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { abrirBanco, migrar, type Banco } from "@/db/conexao";
-import { aparelhos, atividades, codigos, session, user } from "@/db/schema";
+import { aparelhos, atividades, codigos, convites, session, user } from "@/db/schema";
 import { cnpjValido, salvarLoja, verLoja } from "@/dominio/loja";
 import { auth } from "@/servidor/auth";
 import { conferirCodigo, emTexto, gerarCodigo, passoDe, prepararCodigo } from "@/servidor/codigo";
-import { cadastrarPessoa, listarPessoas, mudarAcesso, salvarPessoa, trocarAcesso } from "@/servidor/pessoas";
+import { cadastrarPessoa, criarAcesso, lerConvite, listarPessoas, mudarAcesso, resetarAcesso, salvarPessoa, trocarAcesso } from "@/servidor/pessoas";
 import { pinFraco } from "@/servidor/pin";
 
 process.env.BETTER_AUTH_SECRET = "chave-so-dos-testes-0123456789abcdef";
@@ -165,31 +165,69 @@ describe("código de 6 números", () => {
 
 describe("pessoas pela tela", () => {
   const chave = process.env.BETTER_AUTH_SECRET!;
-  it("cadastra, troca o acesso e tira de quem saiu", async () => {
-    const nova = { nome: " Ana  Lima ", email: "Ana@Exemplo.test", senha: "senha-de-Ana", pin: "7391" };
-    await cadastrarPessoa(banco, nova, ids[0], chave);
-    await expect(cadastrarPessoa(banco, nova, ids[0], chave)).rejects.toThrow("Já existe uma pessoa com esse e-mail.");
-    await expect(cadastrarPessoa(banco, { ...nova, email: "b@b.test", pin: "1234" }, ids[0], chave)).rejects.toThrow("fácil de adivinhar");
-    await expect(cadastrarPessoa(banco, { ...nova, email: "b@b.test", senha: "curta" }, ids[0], chave)).rejects.toThrow("10 letras ou mais");
-    const entrada = await comSenha("Ana");
-    expect(entrada.status).toBe(200);
-    const ana = listarPessoas(banco).find((p) => p.nome === "Ana Lima")!;
-    expect(ana.vistoEm).toBeInstanceOf(Date);
+  const tokenDe = (link: string) => link.match(/^http:\/\/localhost:3000\/primeiro-acesso\/([\w-]{43})$/)![1];
 
-    await trocarAcesso(banco, { pessoaId: ana.id, senha: "", pin: "8462" }, ids[0], chave);
-    expect(banco.select().from(session).where(eq(session.userId, ana.id)).all()).toHaveLength(0);
-    const aparelho = aparelhoDe(entrada.novos);
-    expect((await pin(ana.id, "7391", aparelho)).status).toBe(401);
-    expect((await pin(ana.id, "8462", aparelho)).status).toBe(200);
+  it("a pessoa nova cria a própria senha e o PIN pelo link, uma vez só", async () => {
+    const nova = { nome: " Ana  Lima ", email: "Ana@Exemplo.test" };
+    const token = tokenDe(cadastrarPessoa(banco, nova, ids[0]));
+    expect(() => cadastrarPessoa(banco, nova, ids[0])).toThrow("Já existe uma pessoa com esse e-mail.");
+    expect(listarPessoas(banco).find((p) => p.nome === "Ana Lima")).toMatchObject({ semAcesso: true, vistoEm: null });
+    expect(JSON.stringify(banco.select().from(convites).all()), "o link não fica guardado").not.toContain(token);
+    expect((await comSenha("Ana")).status, "sem senha, ninguém entra").toBe(401);
+    expect((await pedir("/sign-in/email", { email: "ana@exemplo.test", password: "" })).status).not.toBe(200);
+
+    expect(lerConvite(banco, "inventado")).toBeUndefined();
+    await expect(criarAcesso(banco, "inventado", { senha: "senha-de-Ana", pin: "7391" }, chave)).rejects.toThrow("não vale mais");
+    await expect(criarAcesso(banco, token, { senha: "curta", pin: "7391" }, chave)).rejects.toThrow("10 letras ou mais");
+    await expect(criarAcesso(banco, token, { senha: "senha-de-Ana", pin: "1234" }, chave)).rejects.toThrow("fácil de adivinhar");
+    // Dois toques juntos: só um grava.
+    const duas = await Promise.allSettled([1, 2].map(() => criarAcesso(banco, token, { senha: "senha-de-Ana", pin: "7391" }, chave)));
+    expect(duas.map((d) => d.status).toSorted()).toEqual(["fulfilled", "rejected"]);
+    await expect(criarAcesso(banco, token, { senha: "outra-senha-dela", pin: "7391" }, chave)).rejects.toThrow("não vale mais");
     expect((await comSenha("Ana")).status).toBe(200);
+    expect(banco.select().from(atividades).all().map((x) => x.descricao)).toEqual(["Cadastrou Ana Lima", "Criou a própria senha e o PIN"]);
+  });
+
+  it("resetar derruba a pessoa na hora, e o link novo apaga o anterior", async () => {
+    const entrada = await comSenha("Renata");
+    const aparelho = aparelhoDe(entrada.novos);
+    expect(() => resetarAcesso(banco, ids[0], ids[0])).toThrow("Trocar PIN ou senha");
+    const primeiro = tokenDe(resetarAcesso(banco, ids[1], ids[0]));
+    expect(banco.select().from(session).where(eq(session.userId, ids[1])).all()).toHaveLength(0);
+    expect((await comSenha("Renata", aparelho)).status).toBe(401);
+    expect((await pin(ids[1], "1470", aparelho)).status).toBe(401);
+    expect((await comSenha("Camila")).status, "a outra continua").toBe(200);
+
+    const segundo = tokenDe(resetarAcesso(banco, ids[1], ids[0]));
+    expect(lerConvite(banco, primeiro)).toBeUndefined();
+    expect(lerConvite(banco, segundo)?.nome).toBe("Renata");
+    banco.update(convites).set({ venceEm: new Date(Date.now() - 1000) }).run();
+    expect(lerConvite(banco, segundo), "vencido").toBeUndefined();
+
+    const terceiro = tokenDe(resetarAcesso(banco, ids[1], ids[0]));
+    mudarAcesso(banco, ids[1], false, ids[0]);
+    expect(() => resetarAcesso(banco, ids[1], ids[0])).toThrow("está sem acesso");
+    mudarAcesso(banco, ids[1], true, ids[0]);
+    expect(lerConvite(banco, terceiro), "tirar o acesso cancela o link").toBeUndefined();
+  });
+
+  it("troca o próprio PIN e tira de quem saiu", async () => {
+    const renata = ids[1];
+    const entrada = await comSenha("Renata");
+    await trocarAcesso(banco, renata, { senha: "", pin: "8462" }, chave);
+    expect(banco.select().from(session).where(eq(session.userId, renata)).all()).toHaveLength(0);
+    const aparelho = aparelhoDe(entrada.novos);
+    expect((await pin(renata, "1470", aparelho)).status).toBe(401);
+    expect((await pin(renata, "8462", aparelho)).status).toBe(200);
+    expect((await comSenha("Renata")).status).toBe(200);
 
     expect(() => mudarAcesso(banco, ids[0], false, ids[0])).toThrow("o próprio acesso");
-    mudarAcesso(banco, ana.id, false, ids[0]);
-    expect((await pin(ana.id, "8462", aparelho)).status).toBe(401);
-    mudarAcesso(banco, ana.id, true, ids[0]);
-    expect((await pin(ana.id, "8462", aparelho)).status).toBe(200);
+    mudarAcesso(banco, renata, false, ids[0]);
+    expect((await pin(renata, "8462", aparelho)).status).toBe(401);
+    mudarAcesso(banco, renata, true, ids[0]);
+    expect((await pin(renata, "8462", aparelho)).status).toBe(200);
     expect(banco.select().from(atividades).all().map((a) => a.descricao)).toEqual([
-      "Cadastrou Ana Lima", "Trocou o PIN de Ana Lima", "Tirou o acesso de Ana Lima", "Devolveu o acesso de Ana Lima",
+      "Trocou o próprio PIN", "Tirou o acesso de Renata", "Devolveu o acesso de Renata",
     ]);
   });
 });
