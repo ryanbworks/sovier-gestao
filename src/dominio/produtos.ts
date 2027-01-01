@@ -301,7 +301,7 @@ export function listarProdutos(banco: Banco, soId?: number): Produto[] {
   const porProduto = Map.groupBy(grade, (v) => v.produtoId);
   return linhas.map((p) => {
     const vs = (porProduto.get(p.id) ?? [])
-      .map(({ produtoId: _, ...v }) => v)
+      .map(({ id, cor, hex, tamanho, sku, ean, quantidade }) => ({ id, cor, hex, tamanho, sku, ean, quantidade }))
       .toSorted((a, b) => (a.cor === b.cor ? porTamanho(a.tamanho, b.tamanho) : 0));
     const nomes = [...new Set(vs.map((v) => v.tamanho))].sort(porTamanho);
     const tamanhos = nomes.map((nome) => ({

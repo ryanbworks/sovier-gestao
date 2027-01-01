@@ -15,7 +15,7 @@ npm run db:exemplo   # cria o banco com peças e pessoas de exemplo
 npm run dev          # http://localhost:3000
 ```
 
-Os acessos de exemplo estão em [scripts/exemplo.ts](scripts/exemplo.ts). Eles só servem para desenvolvimento.
+Os acessos de exemplo estão em [exemplos/pessoas.ts](exemplos/pessoas.ts). Eles só servem para desenvolvimento.
 
 Para começar com o banco vazio, no lugar de `db:exemplo`:
 
