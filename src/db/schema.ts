@@ -180,3 +180,99 @@ export const atividades = sqliteTable(
   },
   (t) => [index("atividade_produto").on(t.produtoId, t.criadoEm)],
 );
+
+/* ---------- caixa e vendas ---------- */
+
+/** Do dinheiro contado na abertura ao contado no fechamento. */
+export const caixas = sqliteTable(
+  "caixas",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    inicial: integer("inicial").notNull(),
+    abertoPor: text("aberto_por").notNull().references(() => user.id),
+    abertoEm: momento("aberto_em").notNull().default(agora),
+    esperado: integer("esperado"),
+    contado: integer("contado"),
+    observacao: text("observacao"),
+    fechadoPor: text("fechado_por").references(() => user.id),
+    fechadoEm: momento("fechado_em"),
+  },
+  (t) => [
+    uniqueIndex("um_caixa_aberto").on(sql`(fechado_em is null)`).where(sql`fechado_em is null`),
+    check("inicial_valido", sql`${t.inicial} >= 0`),
+  ],
+);
+
+/** Dinheiro que entra ou sai da gaveta sem ser venda. */
+export const lancamentos = sqliteTable(
+  "lancamentos",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    lote: text("lote").notNull().unique(),
+    caixaId: integer("caixa_id").notNull().references(() => caixas.id),
+    tipo: text("tipo", { enum: ["suprimento", "sangria", "despesa"] }).notNull(),
+    valor: integer("valor").notNull(),
+    descricao: text("descricao").notNull(),
+    pessoaId: text("pessoa_id").notNull().references(() => user.id),
+    criadoEm: momento("criado_em").notNull().default(agora),
+  },
+  (t) => [index("lancamento_caixa").on(t.caixaId), check("lancamento_com_valor", sql`${t.valor} > 0`)],
+);
+
+/** O id é o número da venda. O lote liga a venda aos movimentos do estoque. */
+export const vendas = sqliteTable(
+  "vendas",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    lote: text("lote").notNull().unique(),
+    caixaId: integer("caixa_id").notNull().references(() => caixas.id),
+    pessoaId: text("pessoa_id").notNull().references(() => user.id),
+    cliente: text("cliente"),
+    entrega: text("entrega", { enum: ["loja", "entrega", "correios"] }).notNull(),
+    endereco: text("endereco"),
+    subtotal: integer("subtotal").notNull(),
+    desconto: integer("desconto").notNull().default(0),
+    frete: integer("frete").notNull().default(0),
+    total: integer("total").notNull(),
+    criadoEm: momento("criado_em").notNull().default(agora),
+    desfeitaEm: momento("desfeita_em"),
+    desfeitaPor: text("desfeita_por").references(() => user.id),
+  },
+  (t) => [
+    index("venda_caixa").on(t.caixaId),
+    index("venda_data").on(t.criadoEm),
+    check("total_confere", sql`${t.total} = ${t.subtotal} - ${t.desconto} + ${t.frete} and ${t.total} > 0`),
+  ],
+);
+
+/** Preço e custo do dia da venda. Mudar o cadastro depois não muda o passado. */
+export const vendaItens = sqliteTable(
+  "venda_itens",
+  {
+    vendaId: integer("venda_id").notNull().references(() => vendas.id),
+    varianteId: integer("variante_id").notNull().references(() => variantes.id),
+    quantidade: integer("quantidade").notNull(),
+    preco: integer("preco").notNull(),
+    custo: integer("custo").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.vendaId, t.varianteId] }),
+    index("item_variante").on(t.varianteId),
+    check("item_com_quantidade", sql`${t.quantidade} > 0`),
+  ],
+);
+
+/** `valor` é o que ficou na loja. `recebido` é o que a cliente entregou: a diferença é o troco. */
+export const pagamentos = sqliteTable(
+  "pagamentos",
+  {
+    vendaId: integer("venda_id").notNull().references(() => vendas.id),
+    forma: text("forma", { enum: ["pix", "dinheiro", "credito", "debito"] }).notNull(),
+    valor: integer("valor").notNull(),
+    recebido: integer("recebido").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.vendaId, t.forma] }),
+    check("pagamento_valido", sql`${t.valor} > 0 and ${t.recebido} >= ${t.valor}`),
+  ],
+);

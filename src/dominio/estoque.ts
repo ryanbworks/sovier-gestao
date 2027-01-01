@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import type { Banco, Transacao } from "@/db/conexao";
-import { cores, movimentos, produtos, user, variantes } from "@/db/schema";
+import { cores, movimentos, produtos, user, variantes, vendas } from "@/db/schema";
 import { ErroDaLoja } from "./erro";
 import { novoLote } from "./lote";
 import { MOTIVOS, type Tipo } from "./motivos";
@@ -110,6 +110,9 @@ export function desfazer(banco: Banco, lote: string, pessoaId: string) {
     (tx) => {
       const feitos = tx.select().from(movimentos).where(eq(movimentos.lote, lote)).all();
       if (!feitos.length || feitos[0].desfaz) throw new ErroDaLoja("Não achei esse registro para desfazer.");
+      if (tx.select().from(vendas).where(eq(vendas.lote, lote)).get()) {
+        throw new ErroDaLoja("Isso é uma venda. Desfaça pela própria venda.");
+      }
       if (tx.select().from(movimentos).where(eq(movimentos.desfaz, lote)).get()) return;
       const outro = novoLote();
       for (const m of feitos) {
