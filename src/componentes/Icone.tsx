@@ -1,0 +1,42 @@
+const DESENHOS = {
+  casa: "M4 10.5 12 4l8 6.500V20H4zM9.500 20v-6h5v6",
+  roupa: "M9 4l3 2 3-2 5 3-2 4-2-1v10H8V10l-2 1-2-4z",
+  cubo: "M12 3l8 4.500v9L12 21l-8-4.500v-9zM4 7.500l8 4.500 8-4.500M12 12v9",
+  sacola: "M5 4h14v16H5zM5 8h14M9 11.500a3 3 0 0 0 6 0",
+  carteira: "M4 6h13v3M4 6v13h16V9H4M15.500 14h1",
+  grafico: "M4 4v16h16M7 15l4-5 3 3 6-7",
+  ajustes: "M4 8h6M14 8h6M12 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4M4 16h3M11 16h9M9 14a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+  busca: "M11 5a6 6 0 1 0 0 12 6 6 0 0 0 0-12M15.500 15.500 20 20",
+  codigo: "M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M8 9v6M11 9v6M13.500 9v6M16 9v6",
+  mais: "M12 5v14M5 12h14",
+  menos: "M5 12h14",
+  abaixo: "M7 10l5 5 5-5",
+  fechar: "M6 6l12 12M18 6 6 18",
+  lapis: "M5 19l1-4L16 5l3 3L9 18zM14 7l3 3",
+  certo: "M5 12.500 9.500 17 19 7.500",
+  foto: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15 8.500h.01",
+  camera: "M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
+  voltar: "M15 5l-7 7 7 7",
+  entrega: "M3 7h11v10H3zM14 10.500h4l3 3V17h-7zM7 17v2M17.500 17v2",
+} as const;
+
+export type NomeIcone = keyof typeof DESENHOS;
+
+export function Icone({ nome, tamanho = 20 }: { nome: NomeIcone; tamanho?: number }) {
+  return (
+    <svg
+      width={tamanho}
+      height={tamanho}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="flex-none"
+    >
+      <path d={DESENHOS[nome]} />
+    </svg>
+  );
+}
