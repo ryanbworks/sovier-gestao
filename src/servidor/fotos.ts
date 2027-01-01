@@ -10,7 +10,7 @@ const LARGURAS = { p: 160, m: 480, g: 1200 } as const;
 const MAXIMO = 15 * 1024 * 1024;
 const FORMATOS = ["jpeg", "png", "webp"];
 
-const pasta = (id: string) => path.join(pastaDeDados(), "fotos", id);
+const pasta = (id: string) => path.join(/* turbopackIgnore: true */ pastaDeDados(), "fotos", id);
 
 export async function guardarFoto(conteudo: Buffer) {
   if (conteudo.length > MAXIMO) throw new ErroDaLoja("Essa foto passa de 15 MB. Escolha outra.");

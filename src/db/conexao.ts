@@ -6,7 +6,7 @@ import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "./schema";
 
 export function pastaDeDados() {
-  return path.resolve(process.env.DADOS_DIR ?? "./dados");
+  return path.resolve(/* turbopackIgnore: true */ process.env.DADOS_DIR ?? "./dados");
 }
 
 export function abrirBanco(arquivo: string) {
@@ -22,7 +22,7 @@ export type Banco = ReturnType<typeof abrirBanco>;
 export type Transacao = Parameters<Parameters<Banco["transaction"]>[0]>[0];
 
 export function migrar(banco: Banco) {
-  migrate(banco, { migrationsFolder: path.resolve("migracoes") });
+  migrate(banco, { migrationsFolder: path.resolve(/* turbopackIgnore: true */ "migracoes") });
 }
 
 const guardado = globalThis as unknown as { bancoSovier?: Banco };

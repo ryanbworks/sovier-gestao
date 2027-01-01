@@ -199,7 +199,7 @@ export function Editor({ produto, volta }: { produto?: Produto; volta: string })
                 {/* eslint-disable-next-line @next/next/no-img-element -- pode ser a prévia de um arquivo do aparelho */}
                 {imagem && <img src={imagem} alt="Foto da peça" className="absolute inset-0 size-full object-cover" />}
                 <span className="absolute inset-x-2 bottom-2 max-md:hidden">
-                  <EscolherFoto por={mudou(setFoto)} className="min-h-9 border-0 bg-white px-0 text-sm">
+                  <EscolherFoto por={mudou(setFoto)} className="min-h-9 w-full border-0 bg-white px-0 text-sm text-tinta">
                     <Icone nome="foto" tamanho={17} />
                     {imagem ? "Trocar foto" : "Escolher"}
                   </EscolherFoto>

@@ -23,7 +23,7 @@ export default async function Entrar() {
       <div aria-hidden="true" className="grid grid-cols-4 lg:h-dvh lg:grid-rows-4 lg:overflow-hidden">
         {FOTOS.map((foto, i) => (
           <div key={foto} className={`relative h-31 bg-menu lg:h-auto ${i > 3 ? "max-lg:hidden" : ""}`}>
-            <Image src={`/entrada/${foto}.jpg`} alt="" fill sizes="25vw" className="object-cover" unoptimized />
+            <Image src={`/entrada/${foto}.jpg`} alt="" fill sizes="25vw" loading="eager" className="object-cover" unoptimized />
           </div>
         ))}
       </div>
