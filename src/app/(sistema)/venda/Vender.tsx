@@ -9,6 +9,7 @@ import { Icone } from "@/componentes/Icone";
 import { useLeitor } from "@/componentes/leitor";
 import { Foto } from "@/componentes/Peca";
 import { Recibo, Saldo } from "@/componentes/Recibo";
+import { semResposta } from "@/componentes/semResposta";
 import { ENTREGAS, fecharConta, FORMAS, nomeDaForma, type Entrega, type Forma } from "@/dominio/conta";
 import { lerReais, paraCampo, reais } from "@/dominio/dinheiro";
 import { novoLote } from "@/dominio/lote";
@@ -29,15 +30,43 @@ type Carrinho = {
 };
 const VAZIO: Carrinho = { itens: [], cliente: "", entrega: "loja", endereco: "", frete: "", descontoEm: "%", desconto: "", pagamentos: [] };
 
-/** A venda pela metade espera enquanto ela olha outra tela. Trocar de pessoa ou recarregar limpa. */
+type VendaNaTela = { venda: VendaFeita; carrinho: Carrinho; em: number };
+
+/** A venda pela metade espera enquanto ela olha outra tela. Trocar de pessoa limpa. */
 let pelaMetade = VAZIO;
 /** O mesmo até o servidor responder, mesmo saindo da tela: repetir depois de uma queda não cobra duas vezes. */
 let lote: string | null = null;
 
+/** Cópia na aba do navegador. Uma atualização do sistema recarrega a página sozinha, e a venda tem de continuar ali. */
+const GAVETA = "sovier-venda";
+/** A concluída só volta logo depois. Aba reaberta mais tarde começa uma venda nova. */
+const RECENTE = 10 * 60 * 1000;
+type Guardada = { pessoa: string; carrinho: Carrinho; lote: string | null; feita: VendaNaTela | null };
+
+function guardar(g: Guardada) {
+  try {
+    sessionStorage.setItem(GAVETA, JSON.stringify(g));
+  } catch {
+    // Sem espaço ou sem permissão no navegador: a venda segue, só não sobrevive a uma recarga.
+  }
+}
+
+/** Tira da gaveta ao ler: se o que estava ali travar a tela, recarregar de novo resolve. */
+function buscarGuardada(pessoa: string): Guardada | null {
+  try {
+    const g = JSON.parse(sessionStorage.getItem(GAVETA) ?? "null") as Guardada | null;
+    sessionStorage.removeItem(GAVETA);
+    if (g?.pessoa !== pessoa) return null;
+    return { ...g, carrinho: { ...VAZIO, ...g.carrinho }, feita: g.feita && Date.now() - g.feita.em < RECENTE ? g.feita : null };
+  } catch {
+    return null;
+  }
+}
+
 /** Vazio vale zero. Texto que não é valor vira NaN, para avisar em vez de ignorar. */
 const valorDe = (texto: string) => (texto.trim() ? (lerReais(texto) ?? NaN) : 0);
 
-export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida: number | null; resumo: string }) {
+export function Vender({ pecas, pedida, resumo, pessoa }: { pecas: PecaDaVenda[]; pedida: number | null; resumo: string; pessoa: string }) {
   const router = useRouter();
   const avisar = useAviso();
   const [carrinho, setCarrinho] = useState(pelaMetade);
@@ -46,12 +75,24 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
   const [passo, setPasso] = useState<1 | 2>(1);
   const [busca, setBusca] = useState(() => pecas.find((p) => p.id === pedida)?.nome ?? "");
   const [erro, setErro] = useState("");
-  const [feita, setFeita] = useState<{ venda: VendaFeita; carrinho: Carrinho } | null>(null);
+  const [feita, setFeita] = useState<VendaNaTela | null>(null);
   const [enviando, enviar] = useTransition();
 
+  // O servidor não enxerga a aba, então a venda guardada só entra depois que a tela liga.
+  useEffect(() => {
+    const g = pelaMetade === VAZIO && buscarGuardada(pessoa);
+    if (!g) return;
+    lote = g.lote;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- só o navegador sabe o que ficou guardado
+    setCarrinho(g.carrinho);
+    setFeita(g.feita);
+  }, [pessoa]);
   useEffect(() => {
     pelaMetade = carrinho;
-  }, [carrinho]);
+    guardar({ pessoa, carrinho, lote, feita });
+  }, [pessoa, carrinho, feita]);
+  // Sair para outra tela encerra a venda concluída. Recarregar não passa por aqui.
+  useEffect(() => () => guardar({ pessoa, carrinho: pelaMetade, lote, feita: null }), [pessoa]);
 
   const variantes = new Map(pecas.flatMap((p) => p.variantes.map((v) => [v.id, { ...v, peca: p }] as const)));
   const itens = carrinho.itens.flatMap((i) => {
@@ -139,8 +180,10 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
     if (conta.problema) return setErro(conta.problema);
 
     enviar(async () => {
+      lote ??= novoLote();
+      guardar({ pessoa, carrinho, lote, feita: null });
       const r = await concluirVenda({
-        lote: (lote ??= novoLote()),
+        lote,
         itens: itens.map((i) => ({ varianteId: i.id, quantidade: i.q })),
         cliente: carrinho.cliente,
         entrega: carrinho.entrega,
@@ -149,15 +192,19 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
         frete,
         pagamentos: conta.pagos.map(({ forma, recebido }) => ({ forma, recebido })),
         total: conta.total,
-      }).catch(() => null);
-      if (!r) return setErro("Sem conexão com o sistema. Tente de novo, não vai cobrar duas vezes.");
+      }).catch((e) => ({ falha: semResposta(e, "Sem conexão com o sistema. Tente de novo, não vai cobrar duas vezes.") }));
+      if ("falha" in r) return setErro(r.falha);
       lote = null;
+      // Guarda antes de mostrar: se a página for recarregar, a tela não chega a atualizar.
       if (r.erro !== undefined) {
+        guardar({ pessoa, carrinho, lote, feita: null });
         setErro(r.erro);
         router.refresh();
         return;
       }
-      setFeita({ venda: r.venda, carrinho });
+      const concluida = { venda: r.venda, carrinho, em: Date.now() };
+      guardar({ pessoa, carrinho: VAZIO, lote, feita: concluida });
+      setFeita(concluida);
       setCarrinho(VAZIO);
       setBusca("");
       window.scrollTo({ top: 0 });

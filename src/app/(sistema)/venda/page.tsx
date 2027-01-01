@@ -28,6 +28,7 @@ export default async function Venda({ searchParams }: PageProps<"/venda">) {
 
   return (
     <Vender
+      pessoa={pessoa.id}
       pecas={pecas}
       pedida={pecas.find((p) => p.id === pedida)?.id ?? null}
       resumo={`${pessoa.nome} · caixa aberto desde ${hoje ? hora : `${dia} às ${hora}`}`}

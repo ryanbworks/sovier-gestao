@@ -3,7 +3,7 @@ import { abrir, foto, semRolagemLateral, vender } from "./comum";
 
 test("devolução em Pix no celular, com peça de defeito", async ({ page }) => {
   const n = await vender(page, "Vestido frente única floral", "P", "Dinheiro");
-  await abrir(page, "/venda");
+  await page.getByRole("button", { name: "Nova venda" }).click();
   await page.getByRole("link", { name: "Troca" }).click();
   await semRolagemLateral(page);
   await foto(page, "cel-troca-buscar");

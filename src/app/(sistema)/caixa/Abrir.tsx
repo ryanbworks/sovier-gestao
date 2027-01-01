@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { semResposta } from "@/componentes/semResposta";
 import { lerReais, paraCampo, reais } from "@/dominio/dinheiro";
 import { abrir } from "./acoes";
 
@@ -30,7 +31,7 @@ export function Abrir({ ficou, volta }: { ficou: number | null; volta: string | 
         e.preventDefault();
         if (valor === null) return setErro(texto.trim() ? "Confira o valor." : "Digite quanto dinheiro tem na gaveta.");
         comecar(async () => {
-          const r = await abrir(valor).catch(() => ({ erro: "Sem conexão com o sistema. Tente de novo." }));
+          const r = await abrir(valor).catch((e) => ({ erro: semResposta(e) }));
           if (r.erro) {
             setErro(r.erro);
             router.refresh();

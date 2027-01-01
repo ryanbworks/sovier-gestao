@@ -6,6 +6,7 @@ import { useAviso } from "@/componentes/Avisos";
 import { Pino } from "@/componentes/Chave";
 import { Icone } from "@/componentes/Icone";
 import { Foto } from "@/componentes/Peca";
+import { semResposta } from "@/componentes/semResposta";
 import { novoLote } from "@/dominio/lote";
 import { MOTIVOS, TIPOS, type Tipo } from "@/dominio/motivos";
 import { contar } from "@/dominio/texto";
@@ -92,7 +93,7 @@ export function Registrar({ pecas, imprimir }: { pecas: PecaDoEstoque[]; imprimi
   }
 
   async function desfazer(feito: string) {
-    const r = await desfazerMovimento(feito).catch(() => ({ erro: "Sem conexão. Não deu para desfazer." }));
+    const r = await desfazerMovimento(feito).catch((e) => ({ erro: semResposta(e, "Sem conexão. Não deu para desfazer.") }));
     avisar({ texto: r.erro ?? "Registro desfeito" });
   }
 
@@ -112,8 +113,8 @@ export function Registrar({ pecas, imprimir }: { pecas: PecaDoEstoque[]; imprimi
         tipo,
         motivo: motivoAtual,
         itens: mudancas.map((l) => ({ varianteId: l.id, quantidade: l.n!, visto: l.quantidade })),
-      }).catch(() => null);
-      if (!resposta) return setErro("Sem conexão com o sistema. Tente de novo, não vai contar duas vezes.");
+      }).catch((e) => ({ falha: semResposta(e, "Sem conexão com o sistema. Tente de novo, não vai contar duas vezes.") }));
+      if ("falha" in resposta) return setErro(resposta.falha);
       lote.current = null;
       if (resposta.erro !== undefined) {
         setErro(resposta.erro);

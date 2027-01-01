@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useAviso } from "@/componentes/Avisos";
+import { semResposta } from "@/componentes/semResposta";
 import { reais } from "@/dominio/dinheiro";
 import { desfazer } from "./acoes";
 
@@ -34,7 +35,7 @@ export function DesfazerVenda({ id, total, depois }: { id: number; total: number
           disabled={desfazendo}
           onClick={() =>
             comecar(async () => {
-              const r = await desfazer(id).catch(() => ({ erro: "Sem conexão com o sistema. Tente de novo." }));
+              const r = await desfazer(id).catch((e) => ({ erro: semResposta(e) }));
               if (r.erro) {
                 setErro(r.erro);
                 router.refresh();

@@ -10,10 +10,43 @@ const Contexto = createContext<(aviso: Aviso) => void>(() => {});
 
 export const useAviso = () => useContext(Contexto);
 
+/** Depois de uma atualização do sistema, salvar recarrega a página. O aviso aparece de novo do outro lado. */
+const LEMBRETE = "sovier-aviso";
+
+function lembrar(aviso: Aviso | null) {
+  try {
+    if (aviso) sessionStorage.setItem(LEMBRETE, JSON.stringify({ texto: aviso.texto, erro: aviso.erro, hora: Date.now() }));
+    else sessionStorage.removeItem(LEMBRETE);
+  } catch {
+    // Navegador sem espaço ou sem permissão: o aviso só não sobrevive à recarga.
+  }
+}
+
+function lembrado(): Aviso | null {
+  try {
+    const a = JSON.parse(sessionStorage.getItem(LEMBRETE) ?? "null") as (Aviso & { hora: number }) | null;
+    return a && Date.now() - a.hora < 10_000 ? { texto: a.texto, erro: a.erro } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Avisos({ children }: { children: ReactNode }) {
   const [aviso, setAviso] = useState<(Aviso & { vez: number; saindo?: boolean }) | null>(null);
-  const avisar = useCallback((novo: Aviso) => setAviso((antes) => ({ ...novo, vez: (antes?.vez ?? 0) + 1 })), []);
-  const fechar = () => setAviso((a) => a && { ...a, saindo: true });
+  const avisar = useCallback((novo: Aviso) => {
+    lembrar(novo);
+    setAviso((antes) => ({ ...novo, vez: (antes?.vez ?? 0) + 1 }));
+  }, []);
+  const fechar = () => {
+    lembrar(null);
+    setAviso((a) => a && { ...a, saindo: true });
+  };
+
+  useEffect(() => {
+    const antes = lembrado();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- só o navegador sabe o que ficou guardado
+    if (antes) avisar(antes);
+  }, [avisar]);
 
   useEffect(() => {
     if (!aviso) return;

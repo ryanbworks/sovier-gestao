@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { semResposta } from "./semResposta";
 
 /** Chama uma ação do servidor cuidando da espera, da queda de internet e do erro. */
-export function useEnviar(semConexao = "Sem conexão com o sistema. Tente de novo.") {
+export function useEnviar(semConexao?: string) {
   const router = useRouter();
   const [erro, setErro] = useState("");
   const [enviando, comecar] = useTransition();
@@ -13,8 +14,8 @@ export function useEnviar(semConexao = "Sem conexão com o sistema. Tente de nov
     if (enviando) return;
     setErro("");
     comecar(async () => {
-      const r = await acao().catch(() => null);
-      if (!r) return setErro(semConexao);
+      const r = await acao().catch((e) => ({ falha: semResposta(e, semConexao) }));
+      if ("falha" in r) return setErro(r.falha);
       if (r.erro !== undefined) {
         setErro(r.erro);
         router.refresh();

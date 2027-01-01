@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { useAviso } from "@/componentes/Avisos";
 import { Icone, type NomeIcone } from "@/componentes/Icone";
+import { semResposta } from "@/componentes/semResposta";
 import { lerReais, reais } from "@/dominio/dinheiro";
 import { novoLote } from "@/dominio/lote";
 import { fechar, registrarLancamento } from "./acoes";
@@ -47,8 +48,8 @@ export function Operar({ caixaId, esperado }: { caixaId: number; esperado: numbe
       const r = await (operacao === "fechar"
         ? fechar({ caixaId, contado: valor, visto: esperado, observacao })
         : registrarLancamento({ lote: (lote.current ??= novoLote()), tipo: operacao, valor, descricao: observacao })
-      ).catch(() => null);
-      if (!r) return setErro("Sem conexão com o sistema. Tente de novo, não vai contar duas vezes.");
+      ).catch((e) => ({ falha: semResposta(e, "Sem conexão com o sistema. Tente de novo, não vai contar duas vezes.") }));
+      if ("falha" in r) return setErro(r.falha);
       lote.current = null;
       if (r.erro) {
         setErro(r.erro);

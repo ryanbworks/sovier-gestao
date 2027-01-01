@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import { useAviso } from "@/componentes/Avisos";
 import { Icone } from "@/componentes/Icone";
 import { Recibo } from "@/componentes/Recibo";
+import { semResposta } from "@/componentes/semResposta";
 import { CATEGORIAS, gradeDa, gradeInicial, porTamanho } from "@/dominio/catalogo";
 import { lerReais, paraCampo, reais } from "@/dominio/dinheiro";
 import type { Produto } from "@/dominio/produtos";
@@ -103,8 +104,8 @@ export function Editor({ produto, volta, minimoPadrao }: { produto?: Produto; vo
     if (foto) corpo.set("foto", foto.arquivo);
 
     salvar(async () => {
-      const resposta = await salvarProduto(corpo).catch(() => ({
-        erro: "Sem conexão com o sistema. Nada foi perdido, tente de novo.",
+      const resposta = await salvarProduto(corpo).catch((e) => ({
+        erro: semResposta(e, "Sem conexão com o sistema. Nada foi perdido, tente de novo."),
       }));
       if (resposta.erro !== undefined) return setErro(resposta.erro);
       const pecas = entradas.reduce((n, e) => n + e.quantidade, 0) + (produto?.total ?? 0);
