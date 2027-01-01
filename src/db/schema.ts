@@ -13,6 +13,7 @@ export const user = sqliteTable("user", {
   emailVerified: integer("email_verified", { mode: "boolean" }).notNull().default(false),
   image: text("image"),
   ativo: integer("ativo", { mode: "boolean" }).notNull().default(true),
+  vistoEm: momento("visto_em"),
   createdAt: momento("created_at").notNull().default(agora),
   updatedAt: momento("updated_at").notNull().default(agora),
 });
@@ -276,3 +277,102 @@ export const pagamentos = sqliteTable(
     check("pagamento_valido", sql`${t.valor} > 0 and ${t.recebido} >= ${t.valor}`),
   ],
 );
+
+/* ---------- pedidos, trocas e devoluções ---------- */
+
+/** Pedido é a venda que vai ser enviada. Cada passo feito é uma linha: sem passo, está "para separar". */
+export const pedidoPassos = sqliteTable(
+  "pedido_passos",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    vendaId: integer("venda_id").notNull().references(() => vendas.id),
+    passo: text("passo", { enum: ["separado", "enviado", "entregue"] }).notNull(),
+    rastreio: text("rastreio"),
+    pessoaId: text("pessoa_id").notNull().references(() => user.id),
+    criadoEm: momento("criado_em").notNull().default(agora),
+    voltouEm: momento("voltou_em"),
+  },
+  (t) => [
+    uniqueIndex("passo_unico").on(t.vendaId, t.passo).where(sql`voltou_em is null`),
+    index("passo_venda").on(t.vendaId),
+  ],
+);
+
+/** Troca, devolução ou pedido cancelado. `diferenca` positiva a cliente pagou; negativa a loja devolveu em Pix. */
+export const trocas = sqliteTable(
+  "trocas",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    lote: text("lote").notNull().unique(),
+    vendaId: integer("venda_id").notNull().references(() => vendas.id),
+    caixaId: integer("caixa_id").notNull().references(() => caixas.id),
+    pessoaId: text("pessoa_id").notNull().references(() => user.id),
+    tipo: text("tipo", { enum: ["troca", "devolucao", "cancelamento"] }).notNull(),
+    defeito: integer("defeito", { mode: "boolean" }).notNull().default(false),
+    /** Frete devolvido. Só no pedido cancelado antes de sair. */
+    frete: integer("frete").notNull().default(0),
+    diferenca: integer("diferenca").notNull(),
+    forma: text("forma", { enum: ["pix", "dinheiro", "credito", "debito"] }),
+    criadoEm: momento("criado_em").notNull().default(agora),
+    desfeitaEm: momento("desfeita_em"),
+    desfeitaPor: text("desfeita_por").references(() => user.id),
+  },
+  (t) => [
+    index("troca_venda").on(t.vendaId),
+    index("troca_caixa").on(t.caixaId),
+    index("troca_data").on(t.criadoEm),
+    check("troca_forma", sql`(${t.diferenca} = 0) = (${t.forma} is null) and (${t.diferenca} >= 0 or ${t.forma} = 'pix')`),
+  ],
+);
+
+/** O que voltou e o que ela levou. `valor` é o total da linha. */
+export const trocaItens = sqliteTable(
+  "troca_itens",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    trocaId: integer("troca_id").notNull().references(() => trocas.id),
+    sentido: text("sentido", { enum: ["volta", "leva"] }).notNull(),
+    varianteId: integer("variante_id").notNull().references(() => variantes.id),
+    /** De onde veio a peça que voltou: vazio é da própria venda, número é de uma troca anterior. */
+    origem: integer("origem").references(() => trocas.id),
+    quantidade: integer("quantidade").notNull(),
+    valor: integer("valor").notNull(),
+    custo: integer("custo").notNull(),
+  },
+  (t) => [
+    index("troca_item_troca").on(t.trocaId),
+    check("troca_item_valido", sql`${t.quantidade} > 0 and ${t.valor} >= 0`),
+  ],
+);
+
+/* ---------- configurações ---------- */
+
+/** Uma linha só, com os dados da loja e as regras do sistema. */
+export const loja = sqliteTable(
+  "loja",
+  {
+    id: integer("id").primaryKey(),
+    nome: text("nome").notNull(),
+    cnpj: text("cnpj").notNull(),
+    whatsapp: text("whatsapp").notNull(),
+    endereco: text("endereco").notNull(),
+    cidade: text("cidade").notNull(),
+    instagram: text("instagram").notNull(),
+    minimo: integer("minimo").notNull(),
+    avisarMinimo: integer("avisar_minimo", { mode: "boolean" }).notNull(),
+    etiquetas: integer("etiquetas", { mode: "boolean" }).notNull(),
+    bloquear: integer("bloquear", { mode: "boolean" }).notNull(),
+  },
+  (t) => [check("uma_loja", sql`${t.id} = 1`)],
+);
+
+/** Aplicativo de códigos de cada pessoa, para entrar em aparelho novo. */
+export const codigos = sqliteTable("codigos", {
+  pessoaId: text("pessoa_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  segredo: text("segredo").notNull(),
+  ligadoEm: momento("ligado_em"),
+  /** O mesmo código não vale duas vezes. */
+  ultimoUsado: integer("ultimo_usado").notNull().default(0),
+  erros: integer("erros").notNull().default(0),
+  esperarAte: momento("esperar_ate"),
+});

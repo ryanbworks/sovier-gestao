@@ -1,6 +1,6 @@
-import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { Banco, Transacao } from "@/db/conexao";
-import { caixas, lancamentos, pagamentos, user, vendas } from "@/db/schema";
+import { caixas, lancamentos, pagamentos, trocas, user, vendas } from "@/db/schema";
 import { FORMAS, type Forma } from "./conta";
 import { reais } from "./dinheiro";
 import { ErroDaLoja } from "./erro";
@@ -37,13 +37,22 @@ function somas(banco: Leitura, caixa: { id: number; inicial: number }) {
     .where(and(eq(vendas.caixaId, caixa.id), isNull(vendas.desfeitaEm)))
     .groupBy(pagamentos.forma)
     .all();
+  const porTroca = banco
+    .select({ forma: trocas.forma, valor: sql<number>`sum(${trocas.diferenca})`, vezes: sql<number>`sum(${trocas.diferenca} > 0)` })
+    .from(trocas)
+    .where(and(eq(trocas.caixaId, caixa.id), isNull(trocas.desfeitaEm)))
+    .groupBy(trocas.forma)
+    .all();
   const porTipo = banco
     .select({ tipo: lancamentos.tipo, valor: sql<number>`sum(${lancamentos.valor})` })
     .from(lancamentos)
     .where(eq(lancamentos.caixaId, caixa.id))
     .groupBy(lancamentos.tipo)
     .all();
-  const formas = FORMAS.map(({ forma }) => porForma.find((f) => f.forma === forma) ?? { forma, valor: 0, vezes: 0 });
+  const formas = FORMAS.map(({ forma }) => {
+    const partes = [...porForma, ...porTroca].filter((f) => f.forma === forma);
+    return { forma, valor: partes.reduce((t, f) => t + f.valor, 0), vezes: partes.reduce((t, f) => t + f.vezes, 0) };
+  });
   const tipo = (t: TipoDeLancamento) => porTipo.find((x) => x.tipo === t)?.valor ?? 0;
   const dinheiro = formas.find((f) => f.forma === "dinheiro")!;
   const suprimento = tipo("suprimento");
@@ -131,7 +140,7 @@ export function fecharCaixa(
 export type LinhaDoCaixa = {
   chave: string;
   vendaId: number | null;
-  tipo: "venda" | TipoDeLancamento;
+  tipo: "venda" | "troca" | TipoDeLancamento;
   descricao: string;
   forma: Forma;
   valor: number;
@@ -169,6 +178,25 @@ export function verCaixa(banco: Banco) {
       descricao: `Venda nº ${v.vendaId}`,
       desfeita: desfeitaEm !== null,
     }));
+  const NOME = { troca: "Troca da venda", devolucao: "Devolução da venda", cancelamento: "Cancelamento do pedido" };
+  const dasTrocas: LinhaDoCaixa[] = banco
+    .select({ t: trocas, pessoa: user.name })
+    .from(trocas)
+    .innerJoin(user, eq(trocas.pessoaId, user.id))
+    // Troca sem diferença não mexe no dinheiro.
+    .where(and(eq(trocas.caixaId, caixa.id), ne(trocas.diferenca, 0)))
+    .all()
+    .map(({ t, pessoa }) => ({
+      chave: `t${t.id}`,
+      vendaId: t.vendaId,
+      tipo: "troca" as const,
+      descricao: `${NOME[t.tipo]} nº ${t.vendaId}`,
+      forma: t.forma!,
+      valor: t.diferenca,
+      desfeita: t.desfeitaEm !== null,
+      pessoa,
+      criadoEm: t.criadoEm,
+    }));
   const outras: LinhaDoCaixa[] = banco
     .select({ l: lancamentos, pessoa: user.name })
     .from(lancamentos)
@@ -193,7 +221,7 @@ export function verCaixa(banco: Banco) {
     aberto: caixa.fechadoEm === null,
     quemAbriu: nome(caixa.abertoPor),
     quemFechou: nome(caixa.fechadoPor),
-    linhas: [...dasVendas, ...outras].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime()),
+    linhas: [...outras, ...dasTrocas, ...dasVendas].sort((a, b) => b.criadoEm.getTime() - a.criadoEm.getTime()),
   };
 }
 export type Caixa = NonNullable<ReturnType<typeof verCaixa>>;

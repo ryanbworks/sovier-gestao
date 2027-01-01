@@ -7,6 +7,7 @@ import { reais } from "./dinheiro";
 import { ErroDaLoja } from "./erro";
 import { movimentar } from "./estoque";
 import { novoLote } from "./lote";
+import { itensComACliente, jaSaiu, trocasAtivas } from "./trocas";
 
 export type Pedido = {
   lote: string;
@@ -128,6 +129,8 @@ export function desfazerVenda(banco: Banco, id: number, pessoaId: string) {
       if (venda.desfeitaEm) return;
       const caixa = caixaAberto(tx);
       if (caixa?.id !== venda.caixaId) throw new ErroDaLoja("O caixa dessa venda já foi fechado. Ela não pode mais ser desfeita.");
+      if (trocasAtivas(tx, id).length) throw new ErroDaLoja("Essa venda já teve troca ou devolução. Desfaça a troca antes.");
+      if (jaSaiu(tx, id)) throw new ErroDaLoja("Esse pedido já saiu da loja. Registre uma devolução quando a peça voltar.");
       const dinheiro = tx
         .select()
         .from(pagamentos)
@@ -188,7 +191,9 @@ export function verVenda(banco: Banco, id: number) {
     itens,
     pagamentos: pagos,
     troco: pagos.reduce((t, p) => t + p.recebido - p.valor, 0),
-    podeDesfazer: !linha.venda.desfeitaEm && caixaAberto(banco)?.id === linha.venda.caixaId,
+    podeDesfazer:
+      !linha.venda.desfeitaEm && caixaAberto(banco)?.id === linha.venda.caixaId && !trocasAtivas(banco, id).length && !jaSaiu(banco, id),
+    podeTrocar: !linha.venda.desfeitaEm && itensComACliente(banco, [id]).get(id)!.length > 0,
   };
 }
 export type Venda = NonNullable<ReturnType<typeof verVenda>>;

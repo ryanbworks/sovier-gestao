@@ -1,6 +1,6 @@
 import { and, count, desc, eq, gt, gte, inArray, sql } from "drizzle-orm";
 import type { Banco, Transacao } from "@/db/conexao";
-import { cores, movimentos, produtos, user, variantes, vendas } from "@/db/schema";
+import { cores, movimentos, produtos, trocas, user, variantes, vendas } from "@/db/schema";
 import { ErroDaLoja } from "./erro";
 import { novoLote } from "./lote";
 import { MOTIVOS, type Tipo } from "./motivos";
@@ -113,6 +113,9 @@ export function desfazer(banco: Banco, lote: string, pessoaId: string) {
       if (tx.select().from(vendas).where(eq(vendas.lote, lote)).get()) {
         throw new ErroDaLoja("Isso é uma venda. Desfaça pela própria venda.");
       }
+      if (tx.select().from(trocas).where(eq(trocas.lote, lote)).get()) {
+        throw new ErroDaLoja("Isso é uma troca. Desfaça pela venda dela.");
+      }
       if (tx.select().from(movimentos).where(eq(movimentos.desfaz, lote)).get()) return;
       const outro = novoLote();
       for (const m of feitos) {
@@ -205,5 +208,21 @@ export function pecasDoLote(banco: Banco, lote: string) {
     .from(movimentos)
     .innerJoin(variantes, eq(movimentos.varianteId, variantes.id))
     .where(and(eq(movimentos.lote, lote), gt(movimentos.quantidade, 0)))
+    .all();
+}
+
+/** O que um registro mudou no estoque, com o saldo depois dele. */
+export function mudancasDoLote(banco: Banco, lote: string) {
+  return banco
+    .select({
+      varianteId: movimentos.varianteId, quantidade: movimentos.quantidade, saldo: movimentos.saldo,
+      nome: produtos.nome, foto: produtos.foto, tamanho: variantes.tamanho, cor: cores.nome,
+    })
+    .from(movimentos)
+    .innerJoin(variantes, eq(movimentos.varianteId, variantes.id))
+    .innerJoin(cores, eq(variantes.corId, cores.id))
+    .innerJoin(produtos, eq(variantes.produtoId, produtos.id))
+    .where(eq(movimentos.lote, lote))
+    .orderBy(movimentos.id)
     .all();
 }
