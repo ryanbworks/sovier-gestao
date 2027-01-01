@@ -14,11 +14,21 @@ Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Pro
 | Ver se o backup está bom | `pct exec 117 -- cat /backup/conferencia.txt` |
 | Conferir o backup agora | `pct exec 117 -- systemctl start sovier-conferir` |
 | Ver o que o sistema registrou | `pct exec 117 -- journalctl -u sovier -n 50` |
+| Ver quem tentou entrar e não conseguiu | `pct exec 117 -- journalctl -u sovier -g 'Entrada recusada' -n 50` |
+| Atualizar os programas do container | `./infra/configurar.sh` (pode rodar de novo sem medo) |
 
 Se a versão nova não abrir, `publicar.sh` volta sozinho para a anterior. As três últimas ficam guardadas.
 
 Quem está com a tela aberta pode continuar: a página recarrega sozinha quando precisa, sem perder a venda. Isso depende de
 `/etc/sovier/chave-das-telas`, que nasce na primeira publicação e é a mesma em todas as versões.
+
+## Segurança
+
+- O container só aceita conexão de `TUNEL`, o endereço com que o cloudflared chega até ele. Abrir pelo IP da rede não funciona, de propósito.
+- O container não tem SSH nem envio de e-mail. Quem cuida dele entra pelo Proxmox.
+- As correções de segurança do Debian entram sozinhas todo dia. `configurar.sh` atualiza o resto.
+- Depois de 10 senhas erradas para o mesmo e-mail em 15 minutos, aparelho desconhecido espera. Quem já usa o sistema não é afetado.
+- Cada página só roda o que veio do próprio sistema (`src/proxy.ts`).
 
 ## Backup
 

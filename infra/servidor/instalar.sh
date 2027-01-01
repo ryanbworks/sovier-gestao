@@ -2,13 +2,15 @@
 # Roda dentro do container, chamado por infra/configurar.sh.
 set -euo pipefail
 ENDERECO="$1"
+TUNEL="$2"
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LITESTREAM=0.5.21
 LITESTREAM_SHA256=af7f16bf7d5783e464c4d52375c46081ad0b91dd69430f2defeae30fb96c26fd
 export DEBIAN_FRONTEND=noninteractive LC_ALL=C.UTF-8
 
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl gnupg python3 rsync sqlite3 unattended-upgrades >/dev/null
+apt-get upgrade -y -qq -o Dpkg::Options::=--force-confold >/dev/null
+apt-get install -y -qq --no-install-recommends build-essential ca-certificates curl gnupg nftables python3 rsync sqlite3 unattended-upgrades >/dev/null
 
 if ! command -v node >/dev/null; then
   curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --dearmor -o /usr/share/keyrings/nodesource.gpg
@@ -50,6 +52,15 @@ install -D -m 644 /dev/stdin /etc/systemd/journald.conf.d/sovier.conf <<'FIM'
 [Journal]
 SystemMaxUse=200M
 FIM
+# Menos portas, menos risco: o container é cuidado pelo Proxmox (pct exec), sem SSH, e não manda e-mail.
+systemctl disable -q --now ssh.service ssh.socket postfix.service 2>/dev/null || true
+[[ "$TUNEL" =~ ^[0-9.]+$ ]] || { echo "TUNEL precisa ser um endereço IPv4" >&2; exit 1; }
+sed "s/TUNEL tcp/$TUNEL tcp/" "$AQUI/nftables.conf" >/etc/nftables.conf
+chmod 644 /etc/nftables.conf
+nft -c -f /etc/nftables.conf
+systemctl enable -q nftables
+systemctl restart nftables
+
 systemctl daemon-reload
 systemctl restart systemd-journald
 systemctl enable -q sovier litestream
