@@ -3,7 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 
 type Pessoa = { id: string; nome: string; ultima: boolean };
-type Modo = "pin" | "email";
+type Modo = "pin" | "email" | "codigo";
 
 const RECADOS: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "E-mail ou senha errados. Confira e tente de novo.",
@@ -16,6 +16,7 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
   const [pin, setPin] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
+  const [codigo, setCodigo] = useState("");
   const [erro, setErro] = useState("");
   const [ajuda, setAjuda] = useState(false);
   const [entrando, setEntrando] = useState(false);
@@ -29,22 +30,29 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
     if (modo === "email" && !/^\S+@\S+\.\S+$/.test(email.trim())) return setErro("Digite um e-mail completo.");
     if (modo === "email" && !senha) return setErro("Digite a senha.");
 
+    if (modo === "codigo" && codigo.length < 6) return setErro("Digite os 6 números do aplicativo.");
+
     setEntrando(true);
     setErro("");
     try {
-      const resposta = await fetch(`/api/auth/sign-in/${modo}`, {
+      const resposta = await fetch(`/api/auth/sign-in/${modo === "pin" ? "pin" : "email"}`, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(modo === "codigo" && { "x-codigo": codigo }) },
         body: JSON.stringify(modo === "pin" ? { pessoaId: quem, pin } : { email: email.trim(), password: senha }),
       });
       // Recarrega tudo: nada da pessoa anterior continua na tela.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a recarga completa é de propósito
-      if (resposta.ok) return window.location.assign("/produtos");
+      if (resposta.ok) return window.location.assign("/");
       const corpo = await resposta.json().catch(() => null);
+      if (corpo?.code === "PEDE_CODIGO") {
+        setModo("codigo");
+        setEntrando(false);
+        return;
+      }
       setErro(
         resposta.status === 429
           ? "Muitas tentativas. Espere um minuto e tente de novo."
-          : modo === "pin" && corpo?.code !== "VALIDATION_ERROR" && corpo?.message
+          : (modo === "pin" || corpo?.code === "CODIGO_ERRADO") && corpo?.code !== "VALIDATION_ERROR" && corpo?.message
             ? corpo.message
             : (RECADOS[corpo?.code] ?? "Não deu para entrar agora. Tente de novo."),
       );
@@ -54,11 +62,13 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
     }
     setEntrando(false);
     setPin("");
+    setCodigo("");
     campoPin.current?.focus();
   }
 
   function trocar() {
-    setModo(modo === "pin" ? "email" : "pin");
+    setModo(modo === "pin" ? "email" : modo === "codigo" ? "email" : "pin");
+    setCodigo("");
     setErro("");
     setAjuda(false);
     setPin("");
@@ -69,12 +79,16 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
     <form onSubmit={entrar} noValidate className="flex flex-col gap-5">
       <div className="grid gap-1.5">
         <h1 className="titulo text-[28px] lg:text-[32px]">
-          {modo === "pin" ? "Quem está entrando?" : "Entrar com e-mail"}
+          {{ pin: "Quem está entrando?", email: "Entrar com e-mail", codigo: "Confirme que é você" }[modo]}
         </h1>
         <p className="text-cinza">
-          {modo === "pin"
-            ? "Seu nome fica em cada venda e movimentação."
-            : "Só na primeira vez neste aparelho. Depois basta o PIN."}
+          {
+            {
+              pin: "Seu nome fica em cada venda e movimentação.",
+              email: "Só na primeira vez neste aparelho. Depois basta o PIN.",
+              codigo: "Abra o aplicativo de códigos no seu celular.",
+            }[modo]
+          }
         </p>
       </div>
 
@@ -130,6 +144,24 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
             />
           </label>
         </>
+      ) : modo === "codigo" ? (
+        <label className="rotulo">
+          Código de 6 números
+          <input
+            key="codigo"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            autoFocus
+            value={codigo}
+            onChange={(e) => {
+              setCodigo(e.target.value.replace(/\D/g, ""));
+              setErro("");
+            }}
+            aria-invalid={!!erro}
+            className="campo min-h-14.5 pl-7 text-center text-[26px] font-bold tracking-[.4em]"
+          />
+        </label>
       ) : (
         <>
           <label className="rotulo">
@@ -165,9 +197,9 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
       </button>
 
       <div className="flex flex-wrap justify-between gap-x-4">
-        {pessoas.length > 0 && (
+        {(pessoas.length > 0 || modo === "codigo") && (
           <button type="button" onClick={trocar} className="min-h-11 font-bold hover:underline">
-            {modo === "pin" ? "Entrar com e-mail e senha" : "Voltar para o PIN"}
+            {modo === "pin" ? "Entrar com e-mail e senha" : modo === "codigo" ? "Voltar" : "Voltar para o PIN"}
           </button>
         )}
         <button
@@ -176,14 +208,14 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
           onClick={() => setAjuda(!ajuda)}
           className="min-h-11 text-cinza hover:underline"
         >
-          {modo === "pin" ? "Esqueci o PIN" : "Esqueci a senha"}
+          {{ pin: "Esqueci o PIN", email: "Esqueci a senha", codigo: "Estou sem o celular" }[modo]}
         </button>
       </div>
       {ajuda && (
         <p role="status" className="rounded-2xl bg-menu px-4.5 py-3.5">
-          {modo === "pin"
-            ? "Entre com e-mail e senha. Para criar outro PIN, fale com quem cuida do sistema."
-            : "Fale com quem cuida do sistema para criar uma senha nova."}
+          {modo === "codigo"
+            ? "Peça para a outra pessoa da loja desligar o seu código em Configurações, Usuários e permissões."
+            : `Peça para a outra pessoa da loja criar ${modo === "pin" ? "um PIN novo" : "uma senha nova"} em Configurações, Usuários e permissões.`}
         </p>
       )}
     </form>

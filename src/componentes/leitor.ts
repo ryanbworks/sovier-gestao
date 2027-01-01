@@ -25,6 +25,7 @@ export function useLeitor(aoBipar: AoBipar) {
     let ultima = 0;
 
     const tecla = (e: KeyboardEvent) => {
+      if (document.querySelector("[data-bloqueio]")) return;
       if (e.key.length === 1) {
         lido = e.timeStamp - ultima < RAJADA ? lido + e.key : e.key;
         ultima = e.timeStamp;

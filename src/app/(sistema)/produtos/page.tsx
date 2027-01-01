@@ -3,6 +3,7 @@ import Link from "next/link";
 import { banco } from "@/db/conexao";
 import { Avatar } from "@/componentes/Avatar";
 import { Icone } from "@/componentes/Icone";
+import { verLoja } from "@/dominio/loja";
 import { filtrar, listarProdutos } from "@/dominio/produtos";
 import { contar } from "@/dominio/texto";
 import { exigirPessoa } from "@/servidor/sessao";
@@ -62,7 +63,7 @@ export default async function Produtos({ searchParams }: PageProps<"/produtos">)
       />
 
       {(um(p.novo) || editando) && (
-        <Editor key={editando?.id ?? "novo"} produto={editando} volta={um(p.de) === "peca" && editando ? `/produtos/${editando.id}` : "/produtos"} />
+        <Editor key={editando?.id ?? "novo"} minimoPadrao={verLoja(banco()).minimo} produto={editando} volta={um(p.de) === "peca" && editando ? `/produtos/${editando.id}` : "/produtos"} />
       )}
     </main>
   );

@@ -15,7 +15,7 @@ const FOTOS = [
 ];
 
 export default async function Entrar() {
-  if (await pessoaAtual()) redirect("/produtos");
+  if (await pessoaAtual()) redirect("/");
   const pessoas = await pessoasDoAparelho();
 
   return (

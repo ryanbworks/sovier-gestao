@@ -13,7 +13,7 @@ import { useTrocarLinha } from "./useTrocarLinha";
 
 type Feito = { nome: string; preco: number; variantes: number; pecas: number };
 
-export function Editor({ produto, volta }: { produto?: Produto; volta: string }) {
+export function Editor({ produto, volta, minimoPadrao }: { produto?: Produto; volta: string; minimoPadrao: number }) {
   const router = useRouter();
   const avisar = useAviso();
   const janela = useRef<HTMLDialogElement>(null);
@@ -24,7 +24,7 @@ export function Editor({ produto, volta }: { produto?: Produto; volta: string })
   const [categoria, setCategoria] = useState<string>(produto?.categoria ?? "Vestidos");
   const [custo, setCusto] = useState(produto?.custo ? paraCampo(produto.custo) : "");
   const [preco, setPreco] = useState(produto ? paraCampo(produto.preco) : "");
-  const [minimo, setMinimo] = useState(String(produto?.minimo ?? 3));
+  const [minimo, setMinimo] = useState(String(produto?.minimo ?? minimoPadrao));
   const [tamanhos, setTamanhos] = useState(produto?.tamanhos.map((t) => t.nome) ?? gradeInicial("Vestidos"));
   const [cores, setCores] = useState(produto?.cores.map((c) => c.nome) ?? []);
   const [novaCor, setNovaCor] = useState("");

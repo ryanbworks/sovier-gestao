@@ -6,26 +6,25 @@ import { Icone, type NomeIcone } from "./Icone";
 import { Logo } from "./Logo";
 import { Selo } from "./Selo";
 
-type Item = { nome: string; curto?: string; icone: NomeIcone; href: string; pronto: boolean };
+type Item = { nome: string; curto?: string; icone: NomeIcone; href: string };
 
-// As partes ainda não prontas aparecem apagadas. Ligue `pronto` ao terminar cada uma.
 const ITENS: Item[] = [
-  { nome: "Visão geral", curto: "Início", icone: "casa", href: "/", pronto: false },
-  { nome: "Produtos", icone: "roupa", href: "/produtos", pronto: true },
-  { nome: "Estoque", icone: "cubo", href: "/estoque", pronto: true },
-  { nome: "PDV / Vendas", curto: "Vender", icone: "sacola", href: "/venda", pronto: true },
-  { nome: "Pedidos", icone: "entrega", href: "/pedidos", pronto: false },
-  { nome: "Caixa", icone: "carteira", href: "/caixa", pronto: true },
-  { nome: "Relatórios", icone: "grafico", href: "/relatorios", pronto: false },
-  { nome: "Configurações", icone: "ajustes", href: "/configuracoes", pronto: false },
+  { nome: "Visão geral", curto: "Início", icone: "casa", href: "/" },
+  { nome: "Produtos", icone: "roupa", href: "/produtos" },
+  { nome: "Estoque", icone: "cubo", href: "/estoque" },
+  { nome: "PDV / Vendas", curto: "Vender", icone: "sacola", href: "/venda" },
+  { nome: "Pedidos", icone: "entrega", href: "/pedidos" },
+  { nome: "Caixa", icone: "carteira", href: "/caixa" },
+  { nome: "Relatórios", icone: "grafico", href: "/relatorios" },
+  { nome: "Configurações", icone: "ajustes", href: "/configuracoes" },
 ];
 
 function useAtual() {
   const caminho = usePathname();
-  return (item: Item) => item.pronto && caminho.startsWith(item.href);
+  return (item: Item) => (item.href === "/" ? caminho === "/" : caminho.startsWith(item.href));
 }
 
-export function Menu({ nome, alertas }: { nome: string; alertas: number }) {
+export function Menu({ nome, alertas, pedidos }: { nome: string; alertas: number; pedidos: number }) {
   const atual = useAtual();
   return (
     <nav
@@ -38,14 +37,6 @@ export function Menu({ nome, alertas }: { nome: string; alertas: number }) {
       </div>
       {ITENS.map((item) => {
         const base = "flex min-h-11 items-center gap-3 rounded-full px-3.5";
-        if (!item.pronto) {
-          return (
-            <span key={item.nome} aria-disabled="true" title="Em construção" className={`${base} font-semibold text-[#85827a]`}>
-              <Icone nome={item.icone} />
-              {item.nome}
-            </span>
-          );
-        }
         const ligado = atual(item);
         return (
           <Link
@@ -58,6 +49,9 @@ export function Menu({ nome, alertas }: { nome: string; alertas: number }) {
             {item.nome}
             {item.href === "/estoque" && alertas > 0 && (
               <Selo n={alertas} rotulo={alertas === 1 ? "variante no mínimo" : "variantes no mínimo"} className="ml-auto" />
+            )}
+            {item.href === "/pedidos" && pedidos > 0 && (
+              <Selo n={pedidos} rotulo={pedidos === 1 ? "pedido para resolver" : "pedidos para resolver"} className="ml-auto" />
             )}
           </Link>
         );
@@ -87,14 +81,6 @@ export function BarraDoCelular() {
       {["Início", "Produtos", "Vender", "Pedidos", "Estoque"].map((rotulo) => {
         const item = ITENS.find((i) => (i.curto ?? i.nome) === rotulo)!;
         const base = "grid justify-items-center gap-0.5 rounded-2xl py-1.75 text-[13px]";
-        if (!item.pronto) {
-          return (
-            <span key={rotulo} aria-disabled="true" className={`${base} font-semibold text-[#85827a]`}>
-              <Icone nome={item.icone} tamanho={22} />
-              {rotulo}
-            </span>
-          );
-        }
         const ligado = atual(item);
         return (
           <Link
