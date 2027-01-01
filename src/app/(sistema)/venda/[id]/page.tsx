@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { banco } from "@/db/conexao";
 import { Icone } from "@/componentes/Icone";
+import { Imprimir } from "@/componentes/Imprimir";
 import { Logo } from "@/componentes/Logo";
 import { ENTREGAS, nomeDaForma } from "@/dominio/conta";
 import { diaEHora } from "@/dominio/data";
@@ -14,7 +15,6 @@ import { verVenda, type Venda } from "@/dominio/vendas";
 import { exigirPessoa } from "@/servidor/sessao";
 import { DesfazerVenda } from "../Desfazer";
 import { DesfazerTroca } from "../troca/DesfazerTroca";
-import { Imprimir } from "./Imprimir";
 
 export const metadata: Metadata = { title: "Comprovante" };
 

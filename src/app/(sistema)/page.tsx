@@ -13,6 +13,7 @@ import { diaDaSemana, diaEHora, diasNoMes, nomeDoMes, quando, somarMeses } from 
 import { reais } from "@/dominio/dinheiro";
 import { historico } from "@/dominio/estoque";
 import { verLoja } from "@/dominio/loja";
+import { verMei } from "@/dominio/mei";
 import { contarPendentes } from "@/dominio/pedidos";
 import { listarProdutos } from "@/dominio/produtos";
 import { acumulado, maisVendidos, periodo, resumo } from "@/dominio/relatorios";
@@ -48,6 +49,7 @@ export default async function VisaoGeral() {
   const top = maisVendidos(db, mes, 5);
   const ultimas = historico(db, { limite: 4 }).linhas;
   const pedidos = contarPendentes(db);
+  const mei = verMei(db, Number(mes.chave.slice(0, 4))).situacao;
   const nome = nomeDoMes(mes.chave);
   const passado = nomeDoMes(mesAnterior);
 
@@ -131,14 +133,11 @@ export default async function VisaoGeral() {
         ]}
       />
 
-      {pedidos > 0 && (
-        <Link href="/pedidos" className="flex min-h-13 items-center gap-3 rounded-2xl bg-menu px-4.5 font-bold max-md:mx-4 hover:bg-areia">
-          <Icone nome="entrega" />
-          <span className="flex-1">{contar(pedidos, "pedido para separar ou enviar", "pedidos para separar ou enviar")}</span>
-          <span className="rotate-180">
-            <Icone nome="voltar" tamanho={18} />
-          </span>
-        </Link>
+      {(pedidos > 0 || mei !== "ok") && (
+        <div className="grid gap-2 max-md:mx-4">
+          {pedidos > 0 && <Chamada href="/pedidos" icone="entrega" texto={contar(pedidos, "pedido para separar ou enviar", "pedidos para separar ou enviar")} />}
+          {mei !== "ok" && <Chamada href="/relatorios/mei" icone="sino" texto={mei === "atencao" ? "No ritmo atual, as vendas chegam ao limite do MEI" : "As vendas do ano passaram do limite do MEI"} />}
+        </div>
       )}
 
       <div className="grid gap-x-10 gap-y-7.5 max-md:hidden lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -265,6 +264,18 @@ export default async function VisaoGeral() {
         <Atalho href="/configuracoes" icone="ajustes" nome="Configurações" ajuda="Loja, pessoas e segurança" />
       </nav>
     </main>
+  );
+}
+
+function Chamada({ href, icone, texto }: { href: string; icone: NomeIcone; texto: string }) {
+  return (
+    <Link href={href} className="flex min-h-13 items-center gap-3 rounded-2xl bg-menu px-4.5 font-bold hover:bg-areia">
+      <Icone nome={icone} />
+      <span className="flex-1">{texto}</span>
+      <span className="rotate-180">
+        <Icone nome="voltar" tamanho={18} />
+      </span>
+    </Link>
   );
 }
 

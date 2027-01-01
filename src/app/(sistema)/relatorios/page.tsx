@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { banco } from "@/db/conexao";
-import { Avatar } from "@/componentes/Avatar";
 import { Busca } from "@/componentes/Busca";
 import { Icone } from "@/componentes/Icone";
 import { Numeros } from "@/componentes/Numeros";
@@ -12,6 +11,7 @@ import { verLoja } from "@/dominio/loja";
 import { listarVendas, maisVendidos, mesesAnteriores, periodo, porForma, resumo, type LinhaDeVenda } from "@/dominio/relatorios";
 import { contar } from "@/dominio/texto";
 import { exigirPessoa } from "@/servidor/sessao";
+import { Cabecalho } from "./Cabecalho";
 import { OutroMes } from "./OutroMes";
 
 export const metadata: Metadata = { title: "Relatórios" };
@@ -47,25 +47,16 @@ export default async function Relatorios({ searchParams }: PageProps<"/relatorio
 
   return (
     <main className="mx-auto flex w-full max-w-310 flex-col gap-5.5 px-4 pt-4 pb-6 md:gap-7 md:px-8 md:pt-7.5 md:pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3.5">
-        <div className="flex flex-1 items-center justify-between">
-          <div>
-            <h1 className="titulo text-[27px] md:text-[30px]">Relatórios</h1>
-            <p className="mt-1.5 text-cinza">Vendas da {verLoja(db).nome}</p>
-          </div>
-          <Avatar nome={pessoa.nome} />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <nav aria-label="Período" className="flex gap-1.5">
-            {[["hoje", "Hoje"], ["7dias", "7 dias"], [mesAtual, maiuscula(nomeDoMes(mesAtual))]].map(([chave, nome]) => (
-              <Link key={chave} href={endereco({ periodo: chave === mesAtual ? undefined : chave, q: undefined })} scroll={false} aria-current={per.chave === chave ? "true" : undefined} className="chip md:min-h-11">
-                {nome}
-              </Link>
-            ))}
-          </nav>
-          {meses.length > 0 && <OutroMes meses={meses} atual={per.chave} />}
-        </div>
-      </div>
+      <Cabecalho aba="vendas" texto={`Vendas da ${verLoja(db).nome}`} nome={pessoa.nome}>
+        <nav aria-label="Período" className="flex gap-1.5">
+          {[["hoje", "Hoje"], ["7dias", "7 dias"], [mesAtual, maiuscula(nomeDoMes(mesAtual))]].map(([chave, nome]) => (
+            <Link key={chave} href={endereco({ periodo: chave === mesAtual ? undefined : chave, q: undefined })} scroll={false} aria-current={per.chave === chave ? "true" : undefined} className="chip md:min-h-11">
+              {nome}
+            </Link>
+          ))}
+        </nav>
+        {meses.length > 0 && <OutroMes meses={meses} atual={per.chave} />}
+      </Cabecalho>
 
       <Numeros
         itens={[
