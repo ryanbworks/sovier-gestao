@@ -13,9 +13,9 @@ const ITENS: Item[] = [
   { nome: "Visão geral", curto: "Início", icone: "casa", href: "/", pronto: false },
   { nome: "Produtos", icone: "roupa", href: "/produtos", pronto: true },
   { nome: "Estoque", icone: "cubo", href: "/estoque", pronto: true },
-  { nome: "PDV / Vendas", curto: "Vender", icone: "sacola", href: "/venda", pronto: false },
+  { nome: "PDV / Vendas", curto: "Vender", icone: "sacola", href: "/venda", pronto: true },
   { nome: "Pedidos", icone: "entrega", href: "/pedidos", pronto: false },
-  { nome: "Caixa", icone: "carteira", href: "/caixa", pronto: false },
+  { nome: "Caixa", icone: "carteira", href: "/caixa", pronto: true },
   { nome: "Relatórios", icone: "grafico", href: "/relatorios", pronto: false },
   { nome: "Configurações", icone: "ajustes", href: "/configuracoes", pronto: false },
 ];

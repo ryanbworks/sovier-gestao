@@ -165,6 +165,9 @@ function Detalhe({ produto: p }: { produto: Produto }) {
             </button>
           ) : (
             <>
+              <Link href={`/venda?peca=${p.id}`} className="botao botao-cheio">
+                Vender
+              </Link>
               <Link href={`/estoque?peca=${p.id}`} className="botao botao-linha">
                 <Icone nome="entra" tamanho={18} />
                 Dar entrada

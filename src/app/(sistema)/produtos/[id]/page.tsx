@@ -48,7 +48,10 @@ export default async function PaginaDaPeca({ params }: PageProps<"/produtos/[id]
         <Grade produto={produto} />
         {!produto.fora && (
           <div className="flex flex-wrap gap-2">
-            <Link href={`/estoque?peca=${id}`} className="botao botao-cheio min-h-12 flex-1">
+            <Link href={`/venda?peca=${id}`} className="botao botao-cheio min-h-13 w-full">
+              Vender
+            </Link>
+            <Link href={`/estoque?peca=${id}`} className="botao botao-linha min-h-12 flex-1">
               <Icone nome="entra" tamanho={18} />
               Dar entrada
             </Link>

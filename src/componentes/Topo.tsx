@@ -1,13 +1,17 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { reais } from "@/dominio/dinheiro";
+import { bipar } from "./leitor";
 import { Icone } from "./Icone";
 
 /** O leitor digita o código e aperta Enter sozinho. F2 leva para o campo de qualquer tela. */
-export function Topo() {
+export function Topo({ caixa }: { caixa: number | null }) {
   const campo = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const vendendo = usePathname() === "/venda";
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {
@@ -28,8 +32,13 @@ export function Topo() {
         onSubmit={(e) => {
           e.preventDefault();
           const busca = campo.current?.value.trim();
-          if (busca) router.push(`/produtos?q=${encodeURIComponent(busca)}`);
-          campo.current?.select();
+          if (!busca) return;
+          // Na venda, o código entra na venda. Nas outras telas, abre a peça.
+          if (bipar(busca)) campo.current!.value = "";
+          else {
+            router.push(`/produtos?q=${encodeURIComponent(busca)}`);
+            campo.current?.select();
+          }
         }}
       >
         <span className="pointer-events-none absolute top-3 left-4 text-cinza">
@@ -46,6 +55,19 @@ export function Topo() {
           F2
         </kbd>
       </form>
+      <div className="ml-auto flex items-center gap-4.5 pl-6 whitespace-nowrap">
+        <Link href="/caixa" className="flex items-center gap-2 text-cinza hover:underline">
+          <span aria-hidden="true" className={`size-1.75 rounded-full ${caixa === null ? "bg-[#7d7a72]" : "bg-verde-ponto"}`} />
+          {caixa === null ? "Caixa fechado" : "Caixa aberto"}
+          {caixa !== null && <b className="text-tinta max-lg:hidden">{reais(caixa)}</b>}
+        </Link>
+        {!vendendo && (
+          <Link href="/venda" className="botao botao-cheio">
+            <Icone nome="mais" tamanho={18} />
+            Nova venda
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
