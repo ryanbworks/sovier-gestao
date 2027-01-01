@@ -1,30 +1,21 @@
 import type { ReactNode } from "react";
-import Image from "next/image";
 import { Logo } from "@/componentes/Logo";
+import { Tecido } from "./Tecido";
 
-const FOTOS = [
-  "vermelho-recorte", "longo-azul", "conjunto-verde", "preto-floral",
-  "folhas-verdes", "magenta", "floral-laranja", "tubinho-oliva",
-  "branco-azul", "conjunto-vinho", "oliva-v", "frente-unica",
-  "marinho", "offwhite-rosa", "tubinho-marrom", "curto-estampado",
-];
-
-/** Fotos da loja de um lado, formulário do outro. Serve para entrar e para o primeiro acesso. */
+/** O tecido da Sovier de um lado, formulário do outro. Serve para entrar e para o primeiro acesso. */
 export function Moldura({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[minmax(0,7fr)_minmax(480px,6fr)]">
-      <div aria-hidden="true" className="grid grid-cols-4 lg:h-dvh lg:grid-rows-4 lg:overflow-hidden">
-        {FOTOS.map((foto, i) => (
-          <div key={foto} className={`relative h-31 bg-menu lg:h-auto ${i > 3 ? "max-lg:hidden" : ""}`}>
-            <Image src={`/entrada/${foto}.jpg`} alt="" fill sizes="25vw" loading="eager" className="object-cover" unoptimized />
-          </div>
-        ))}
+      <div className="relative grid h-44 place-items-center overflow-hidden bg-tinta text-white lg:sticky lg:top-0 lg:h-dvh">
+        <div aria-hidden="true" className="absolute inset-0">
+          <Tecido />
+        </div>
+        <div className="relative w-37 lg:w-[min(30vw,460px)]">
+          <Logo largura="100%" />
+        </div>
       </div>
       <main className="grid place-items-center px-5 py-7 lg:px-8 lg:py-12">
-        <div className="flex w-full max-w-100 flex-col gap-5">
-          <Logo largura={140} />
-          {children}
-        </div>
+        <div className="flex w-full max-w-100 flex-col gap-5">{children}</div>
       </main>
     </div>
   );

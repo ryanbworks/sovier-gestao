@@ -1,4 +1,4 @@
-export function Logo({ largura }: { largura: number }) {
+export function Logo({ largura }: { largura: number | string }) {
   return (
     <svg viewBox="7.9 8.6 95.3 26.8" width={largura} role="img" aria-label="Sovier" className="block flex-none">
       <path fill="currentColor" fillRule="evenodd" d={DESENHO} />
