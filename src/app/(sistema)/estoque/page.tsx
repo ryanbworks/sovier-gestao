@@ -2,17 +2,18 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { banco } from "@/db/conexao";
 import { Avatar } from "@/componentes/Avatar";
+import { Busca } from "@/componentes/Busca";
 import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { corDaQuantidade, Foto } from "@/componentes/Peca";
 import { Selo } from "@/componentes/Selo";
 import { diaEHora } from "@/dominio/data";
 import { reais } from "@/dominio/dinheiro";
 import { acharVariantes, historico, type LinhaDoHistorico } from "@/dominio/estoque";
+import { verLoja } from "@/dominio/loja";
 import { TIPOS, type Tipo } from "@/dominio/motivos";
 import { listarProdutos } from "@/dominio/produtos";
 import { combina, contar } from "@/dominio/texto";
 import { exigirPessoa } from "@/servidor/sessao";
-import { Busca } from "./Busca";
 import { EscolhaDaPeca, Registrar, Repor } from "./Registrar";
 
 export const metadata: Metadata = { title: "Estoque" };
@@ -23,7 +24,8 @@ const um = (valor: string | string[] | undefined) => (Array.isArray(valor) ? val
 export default async function Estoque({ searchParams }: PageProps<"/estoque">) {
   const pessoa = await exigirPessoa();
   const p = await searchParams;
-  const aba = ["variantes", "alertas"].includes(um(p.aba)) ? um(p.aba) : "historico";
+  const loja = verLoja(banco());
+  const aba = ["variantes", loja.avisarMinimo && "alertas"].includes(um(p.aba)) ? um(p.aba) : "historico";
   const tipo = TIPOS.find((t) => t.tipo === um(p.tipo))?.tipo;
   const busca = um(p.q).trim();
   const ver = Math.min(Math.max(Number(um(p.ver)) || PASSO, PASSO), 2000);
@@ -100,6 +102,7 @@ export default async function Estoque({ searchParams }: PageProps<"/estoque">) {
       {produtos.length ? (
         <EscolhaDaPeca inicial={Number(um(p.peca)) || produtos[0].id}>
           <Registrar
+            imprimir={loja.etiquetas}
             pecas={produtos
               .map((x) => ({
                 id: x.id,
@@ -114,7 +117,7 @@ export default async function Estoque({ searchParams }: PageProps<"/estoque">) {
             <nav aria-label="Listas" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-linha-forte">
               {abrirAba("historico", "Histórico", "relogio")}
               {abrirAba("variantes", "Por variante", "lista")}
-              {abrirAba("alertas", "Alertas de mínimo", "sino", alertas.length)}
+              {loja.avisarMinimo && abrirAba("alertas", "Alertas de mínimo", "sino", alertas.length)}
             </nav>
             <div className="flex flex-wrap items-center gap-2">
               {aba === "historico" && (

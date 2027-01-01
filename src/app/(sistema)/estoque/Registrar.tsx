@@ -56,12 +56,12 @@ const PERGUNTA: Record<Tipo, string> = {
 };
 const FEITO: Record<Tipo, string> = { entrada: "Entrada registrada", saida: "Saída registrada", ajuste: "Ajuste registrado" };
 
-export function Registrar({ pecas }: { pecas: PecaDoEstoque[] }) {
+export function Registrar({ pecas, imprimir }: { pecas: PecaDoEstoque[]; imprimir: boolean }) {
   const { escolha, escolher } = useContext(Contexto)!;
   const router = useRouter();
   const avisar = useAviso();
   const [motivo, setMotivo] = useState("");
-  const [etiquetas, setEtiquetas] = useState(true);
+  const [etiquetas, setEtiquetas] = useState(imprimir);
   const [erro, setErro] = useState("");
   const [enviando, enviar] = useTransition();
   /** O mesmo até o servidor responder: repetir depois de uma queda não conta duas vezes. */

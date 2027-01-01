@@ -6,7 +6,7 @@ import { useAviso } from "@/componentes/Avisos";
 import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { lerReais, reais } from "@/dominio/dinheiro";
 import { novoLote } from "@/dominio/lote";
-import { fechar, registrarLancamento, type Resposta } from "./acoes";
+import { fechar, registrarLancamento } from "./acoes";
 
 type Operacao = "suprimento" | "sangria" | "despesa" | "fechar";
 const OPERACOES: Record<Operacao, { nome: string; icone: NomeIcone; texto: string; feito: string }> = {
@@ -44,7 +44,7 @@ export function Operar({ caixaId, esperado }: { caixaId: number; esperado: numbe
     if (operacao !== "fechar" && !valor) return setErro("Digite o valor.");
     if ((operacao === "sangria" || operacao === "despesa") && valor > esperado) return setErro(`A gaveta só tem ${reais(esperado)}.`);
     enviar(async () => {
-      const r: Resposta | null = await (operacao === "fechar"
+      const r = await (operacao === "fechar"
         ? fechar({ caixaId, contado: valor, visto: esperado, observacao })
         : registrarLancamento({ lote: (lote.current ??= novoLote()), tipo: operacao, valor, descricao: observacao })
       ).catch(() => null);

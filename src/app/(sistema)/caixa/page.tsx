@@ -27,7 +27,8 @@ function resultado(caixa: Caixa) {
 
 export default async function PaginaDoCaixa({ searchParams }: PageProps<"/caixa">) {
   const pessoa = await exigirPessoa();
-  const volta = (await searchParams).volta === "venda" ? "/venda" : null;
+  const { volta: pedida } = await searchParams;
+  const volta = pedida === "venda" ? "/venda" : pedida === "troca" ? "/venda/troca" : null;
   const caixa = verCaixa(banco());
 
   return (
@@ -135,7 +136,7 @@ function Conta({ caixa }: { caixa: Caixa }) {
 
 const TH = "border-b border-linha-forte px-3 py-2.5 text-left text-sm font-semibold text-cinza first:pl-0 last:pr-0";
 const TD = "border-b border-linha px-3 py-3 first:pl-0 last:pr-0";
-const TIPOS: Record<LinhaDoCaixa["tipo"], string> = { venda: "Venda", suprimento: "Suprimento", sangria: "Sangria", despesa: "Despesa" };
+const TIPOS: Record<LinhaDoCaixa["tipo"], string> = { venda: "Venda", troca: "Troca", suprimento: "Suprimento", sangria: "Sangria", despesa: "Despesa" };
 
 function Linhas({ linhas }: { linhas: LinhaDoCaixa[] }) {
   return (
