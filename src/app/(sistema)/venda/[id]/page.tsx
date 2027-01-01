@@ -7,17 +7,20 @@ import { Logo } from "@/componentes/Logo";
 import { ENTREGAS, nomeDaForma } from "@/dominio/conta";
 import { diaEHora } from "@/dominio/data";
 import { reais } from "@/dominio/dinheiro";
+import { verLoja } from "@/dominio/loja";
+import { linkDoWhatsApp } from "@/dominio/mensagem";
+import { verTrocas, type Troca } from "@/dominio/trocas";
 import { verVenda, type Venda } from "@/dominio/vendas";
 import { exigirPessoa } from "@/servidor/sessao";
 import { DesfazerVenda } from "../Desfazer";
+import { DesfazerTroca } from "../troca/DesfazerTroca";
 import { Imprimir } from "./Imprimir";
 
 export const metadata: Metadata = { title: "Comprovante" };
 
-/** Abre o WhatsApp com o texto pronto. Quem escolhe a conversa e envia é a pessoa. */
-function linkDoWhatsApp(v: Venda, dia: string) {
-  const texto = [
-    `*Loja Sovier* · Venda nº ${v.id}, ${dia}`,
+function recado(v: Venda, dia: string, loja: string) {
+  return [
+    `*${loja}* · Venda nº ${v.id}, ${dia}`,
     "",
     ...v.itens.map((i) => `${i.quantidade}x ${i.nome}, ${i.tamanho} ${i.cor}: ${reais(i.preco * i.quantidade)}`),
     ...(v.desconto ? [`Desconto: − ${reais(v.desconto)}`] : []),
@@ -27,9 +30,6 @@ function linkDoWhatsApp(v: Venda, dia: string) {
     "",
     "Obrigada pela compra!",
   ].join("\n");
-  const numero = (v.cliente ?? "").replace(/\D/g, "");
-  const destino = numero.length === 10 || numero.length === 11 ? `55${numero}` : "";
-  return `https://wa.me/${destino}?text=${encodeURIComponent(texto)}`;
 }
 
 export default async function Comprovante({ params }: PageProps<"/venda/[id]">) {
@@ -38,6 +38,9 @@ export default async function Comprovante({ params }: PageProps<"/venda/[id]">) 
   const venda = Number.isInteger(id) ? verVenda(banco(), id) : null;
   if (!venda) notFound();
   const { dia, hora } = diaEHora(venda.criadoEm);
+  const loja = verLoja(banco());
+  const trocas = verTrocas(banco(), id);
+  const desfazer = trocas.find((t) => t.podeDesfazer);
 
   return (
     <main className="mx-auto grid w-full max-w-240 items-start gap-6 px-4 pt-2 pb-6 md:px-8 md:pt-5 md:pb-12 lg:grid-cols-[minmax(0,400px)_300px] print:block print:p-0">
@@ -51,7 +54,10 @@ export default async function Comprovante({ params }: PageProps<"/venda/[id]">) 
       <article className="grid gap-4 border border-linha p-6 print:max-w-[72mm] print:border-0 print:p-0 print:text-black">
         <header className="grid justify-items-center gap-1 text-center">
           <Logo largura={110} />
-          <p className="mt-1 text-sm">Av. Dr. Francisco Correia, 658, Centro. São Lourenço da Mata, PE</p>
+          <p className="mt-1 text-sm">{[loja.endereco, loja.cidade].filter(Boolean).join(". ")}</p>
+          {(loja.cnpj || loja.whatsapp || loja.instagram) && (
+            <p className="text-sm">{[loja.cnpj && `CNPJ ${loja.cnpj}`, loja.whatsapp && `WhatsApp ${loja.whatsapp}`, loja.instagram].filter(Boolean).join(" · ")}</p>
+          )}
           <h1 className="mt-2 text-[17px] font-bold">Venda nº {venda.id}</h1>
           <p className="text-sm">
             {dia} às {hora}. Atendimento: {venda.pessoa}
@@ -94,18 +100,60 @@ export default async function Comprovante({ params }: PageProps<"/venda/[id]">) 
             )}
           </p>
         )}
+        {trocas.map((t) => (
+          <Mudanca key={t.id} troca={t} />
+        ))}
         <p className="text-center text-sm">Comprovante sem valor fiscal.</p>
       </article>
 
       <div className="grid gap-2 print:hidden">
         <Imprimir />
-        <a href={linkDoWhatsApp(venda, dia)} target="_blank" rel="noreferrer" className="botao botao-linha min-h-12">
+        <a href={linkDoWhatsApp(venda.cliente, recado(venda, dia, loja.nome))} target="_blank" rel="noreferrer" className="botao botao-linha min-h-12">
           <Icone nome="conversa" tamanho={18} />
           Enviar no WhatsApp
         </a>
+        {venda.podeTrocar && (
+          <Link href={`/venda/troca?venda=${venda.id}`} className="botao botao-linha min-h-12">
+            <Icone nome="troca" tamanho={18} />
+            Trocar ou devolver
+          </Link>
+        )}
+        {venda.entrega !== "loja" && !venda.desfeitaEm && (
+          <Link href={`/pedidos?pedido=${venda.id}`} className="botao botao-linha min-h-12">
+            <Icone nome="entrega" tamanho={18} />
+            Ver pedido
+          </Link>
+        )}
+        {desfazer && (
+          <div className="mt-3 grid gap-1 border-t border-linha pt-3">
+            <p className="text-sm text-cinza">{NOMES[desfazer.tipo]} registrada por engano? Dá para desfazer enquanto o caixa está aberto.</p>
+            <DesfazerTroca id={desfazer.id} />
+          </div>
+        )}
         {venda.podeDesfazer && <DesfazerVenda id={venda.id} total={venda.total} />}
       </div>
     </main>
+  );
+}
+
+const NOMES = { troca: "Troca", devolucao: "Devolução", cancelamento: "Cancelamento" };
+
+function Mudanca({ troca: t }: { troca: Troca }) {
+  const { dia, hora } = diaEHora(t.criadoEm);
+  const pecas = (itens: Troca["volta"]) => itens.map((i) => `${i.quantidade > 1 ? `${i.quantidade}x ` : ""}${i.nome} ${i.tamanho} ${i.cor}`).join(", ");
+  return (
+    <section className={`border-t border-dashed border-[#9a978e] pt-3 text-sm ${t.desfeitaEm ? "text-cinza print:hidden" : ""}`}>
+      <h2 className="font-bold">
+        {NOMES[t.tipo]} em {dia} às {hora}
+        {t.desfeitaEm && ", desfeita"}
+      </h2>
+      <p>Devolveu: {pecas(t.volta)}{t.defeito && " (com defeito)"}</p>
+      {t.leva.length > 0 && <p>Levou: {pecas(t.leva)}</p>}
+      <p>
+        {t.diferenca > 0 ? `Pagou a diferença de ${reais(t.diferenca)} em ${nomeDaForma(t.forma!)}` : t.diferenca < 0 ? `Recebeu de volta ${reais(-t.diferenca)} em Pix` : "Sem diferença"}
+        . Atendimento: {t.pessoa}
+      </p>
+    </section>
   );
 }
 

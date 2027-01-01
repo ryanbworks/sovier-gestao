@@ -32,6 +32,11 @@ const DESENHOS = {
   lixo: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5",
   cadeado: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
   conversa: "M4 5h16v11H11l-4 4v-4H4z",
+  copia: "M8 8h11v12H8zM5 16V4h11",
+  troca: "M4 9h15M15 5l4 4-4 4M20 15H5M9 11l-4 4 4 4",
+  pessoa: "M12 5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7M5 20q1-6 7-6t7 6",
+  loja: "M5 10v10h14V10M4 10l1.500-6h13L20 10zM10 20v-5h4v5",
+  escudo: "M12 4l7 2.500V12q0 6-7 8-7-2-7-8V6.500zM9 12l2 2 4-4",
   entrega: "M3 7h11v10H3zM14 10.500h4l3 3V17h-7zM7 17v2M17.500 17v2",
 } as const;
 

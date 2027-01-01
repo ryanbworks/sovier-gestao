@@ -11,7 +11,7 @@ import { Icone } from "./Icone";
 export function Topo({ caixa }: { caixa: number | null }) {
   const campo = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const vendendo = usePathname() === "/venda";
+  const vendendo = ["/venda", "/venda/troca"].includes(usePathname());
 
   useEffect(() => {
     const atalho = (e: KeyboardEvent) => {

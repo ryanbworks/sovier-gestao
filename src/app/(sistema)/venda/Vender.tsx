@@ -176,7 +176,7 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
       <main className={`flex min-w-0 flex-col gap-5 max-md:gap-4 md:px-7 md:pt-6.5 md:pb-10 ${feita || passo === 2 ? "max-lg:hidden" : ""}`}>
         <div className="flex items-end justify-between gap-5 max-md:items-center max-md:px-4 max-md:pt-4">
           <div>
-            <h1 className="titulo text-[27px] md:text-[30px]">{feita ? "Próxima venda" : "Nova venda"}</h1>
+            <h1 className="titulo text-[27px] whitespace-nowrap md:text-[30px]">{feita ? "Próxima venda" : "Nova venda"}</h1>
             <p className="mt-1.5 text-cinza max-md:hidden">{resumo}</p>
           </div>
           {quantas > 0 && (
@@ -188,10 +188,19 @@ export function Vender({ pecas, pedida, resumo }: { pecas: PecaDaVenda[]; pedida
             </button>
           )}
           {!quantas && (
-            <Link href="/caixa" className="botao botao-linha px-4 md:hidden">
-              <Icone nome="carteira" tamanho={18} />
-              Caixa
-            </Link>
+            <div className="flex gap-1.5">
+              <Link href="/venda/troca" className="botao botao-linha max-md:px-4">
+                <span className="max-md:hidden">
+                  <Icone nome="troca" tamanho={18} />
+                </span>
+                <span>
+                  Troca<span className="max-md:hidden"> ou devolução</span>
+                </span>
+              </Link>
+              <Link href="/caixa" className="botao botao-linha px-4 md:hidden">
+                Caixa
+              </Link>
+            </div>
           )}
         </div>
 
@@ -536,6 +545,12 @@ function Feita({ venda, nova, desfeita }: { venda: VendaFeita; nova: () => void;
           <button type="button" onClick={nova} className="botao botao-cheio min-h-13">
             Nova venda
           </button>
+          {venda.entrega !== "loja" && (
+            <Link href={`/pedidos?pedido=${venda.id}`} className="botao botao-linha min-h-12">
+              <Icone nome="entrega" tamanho={18} />
+              Ver pedido
+            </Link>
+          )}
           <Link href={`/venda/${venda.id}`} className="botao botao-linha min-h-12">
             <Icone nome="impressora" tamanho={18} />
             Comprovante
