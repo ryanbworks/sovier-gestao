@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { abrirBanco, migrar, type Banco } from "@/db/conexao";
 import { aparelhos, atividades, codigos, convites, session, user } from "@/db/schema";
@@ -95,6 +95,25 @@ it("quem perdeu o acesso não entra de jeito nenhum", async () => {
   expect((await pin(ids[0], "2580", aparelho)).status).toBe(401);
   expect((await comSenha()).status).not.toBe(200);
   expect(banco.select().from(session).all()).toHaveLength(antes);
+});
+
+it("adivinhar a senha de muitos endereços para em 10, sem trancar quem já usa o sistema", async () => {
+  const registro = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const aparelho = aparelhoDe((await comSenha("Renata")).novos);
+  const errar = (cookies = "") => pedir("/sign-in/email", { email: "renata@exemplo.test", password: "chute-do-ladrao" }, cookies);
+  const todas = await Promise.all(Array.from({ length: 14 }, () => errar()));
+  expect(todas.filter((r) => r.status === 401)).toHaveLength(10);
+  expect(todas.filter((r) => r.status === 429 && r.corpo.code === "ESPERE")).toHaveLength(4);
+  expect((await comSenha("Renata")).status, "nem a senha certa entra em aparelho desconhecido").toBe(429);
+  expect((await comSenha("Camila")).status, "a outra pessoa não é afetada").toBe(200);
+  expect((await pin(ids[1], "1470", aparelho)).status, "o aparelho dela continua").toBe(200);
+  expect((await comSenha("Renata", aparelho)).status).toBe(200);
+  expect((await comSenha("Renata")).status, "entrar de um aparelho conhecido libera").toBe(200);
+  const linhas = registro.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith("Entrada recusada"));
+  expect(linhas.length).toBe(15);
+  expect(linhas.filter((l) => /INVALID_EMAIL_OR_PASSWORD, "re…@exemplo\.test", origem 10\.0\./.test(l))).toHaveLength(10);
+  expect(linhas.join()).not.toMatch(/renata@|chute/);
+  registro.mockRestore();
 });
 
 it("ninguém cria conta pela internet", async () => {

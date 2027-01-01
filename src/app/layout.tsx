@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Fraunces, Manrope } from "next/font/google";
 import { OUVIR_CEDO } from "@/componentes/teclasCedo";
 import "./globals.css";
@@ -19,11 +20,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#131210" };
 
-export default function LayoutRaiz({ children }: LayoutProps<"/">) {
+export default async function LayoutRaiz({ children }: LayoutProps<"/">) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html lang="pt-BR" className={`${titulo.variable} ${texto.variable}`}>
       <body className="font-sans antialiased">
-        <script dangerouslySetInnerHTML={{ __html: OUVIR_CEDO }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: OUVIR_CEDO }} />
         {children}
       </body>
     </html>

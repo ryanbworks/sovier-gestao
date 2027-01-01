@@ -14,6 +14,7 @@ const pasta = (id: string) => path.join(/* turbopackIgnore: true */ pastaDeDados
 
 export async function guardarFoto(conteudo: Buffer) {
   if (conteudo.length > MAXIMO) throw new ErroDaLoja("Essa foto passa de 15 MB. Escolha outra.");
+  if (!conteudo.length) throw new ErroDaLoja("Use uma foto em JPG, PNG ou WebP.");
   const formato = await sharp(conteudo)
     .metadata()
     .then((m) => m.format)

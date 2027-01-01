@@ -7,6 +7,7 @@ import { banco } from "@/db/conexao";
 import * as schema from "@/db/schema";
 import { exigirCodigo } from "./codigo";
 import { acharAparelho, COOKIE_DO_APARELHO, entrarComPin } from "./pin";
+import { vigiarEntradas } from "./vigia";
 
 const HORA = 60 * 60;
 
@@ -49,7 +50,7 @@ function criar() {
         },
       },
     },
-    plugins: [entrarComPin(db), nextCookies()],
+    plugins: [vigiarEntradas(db), entrarComPin(db), nextCookies()],
   });
 }
 

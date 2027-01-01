@@ -131,6 +131,23 @@ describe("venda", () => {
     nadaMudou();
   });
 
+  // A tela nunca manda isto. Quem mexer no pedido por fora dela também não consegue.
+  it.each<[string, (id: number) => Partial<Pedido>]>([
+    ["preço inventado", () => ({ total: 1, pagamentos: [{ forma: "pix", recebido: 1 }] })],
+    ["quantidade negativa", (id) => ({ itens: [{ varianteId: id, quantidade: -2 }], total: -20000, pagamentos: [{ forma: "pix", recebido: -20000 }] })],
+    ["quantidade zero", (id) => ({ itens: [{ varianteId: id, quantidade: 0 }], total: 0, pagamentos: [] })],
+    ["meia peça", (id) => ({ itens: [{ varianteId: id, quantidade: 0.5 }], total: 5000, pagamentos: [{ forma: "pix", recebido: 5000 }] })],
+    ["a mesma peça repetida além do estoque", (id) => ({ itens: Array.from({ length: 6 }, () => ({ varianteId: id, quantidade: 1 })), total: 60000, pagamentos: [{ forma: "pix", recebido: 60000 }] })],
+    ["desconto negativo", () => ({ desconto: -500, total: 20500, pagamentos: [{ forma: "pix", recebido: 20500 }] })],
+    ["desconto maior que a venda", () => ({ desconto: 20100, total: -100, pagamentos: [{ forma: "pix", recebido: -100 }] })],
+    ["frete negativo", () => ({ entrega: "entrega", cliente: "Gabi", endereco: "Rua A", frete: -500, total: 19500, pagamentos: [{ forma: "pix", recebido: 19500 }] })],
+    ["pagamento negativo escondido no meio", () => ({ pagamentos: [{ forma: "pix", recebido: 20500 }, { forma: "credito", recebido: -500 }] })],
+    ["número que não é número", () => ({ total: NaN, desconto: NaN })],
+  ])("recusa venda com %s", (_, mudar) => {
+    expect(() => vender(banco, pedido(mudar(v()[1].id)), "camila")).toThrow();
+    nadaMudou();
+  });
+
   it("não vende com o caixa fechado nem peça fora de linha", () => {
     mudarLinha(banco, produto, true, "camila");
     expect(() => vender(banco, pedido(), "camila")).toThrow("Uma das peças saiu do cadastro.");

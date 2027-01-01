@@ -50,9 +50,9 @@ export function FormEntrar({ pessoas }: { pessoas: Pessoa[] }) {
         return;
       }
       setErro(
-        resposta.status === 429
+        resposta.status === 429 && corpo?.code !== "ESPERE"
           ? "Muitas tentativas. Espere um minuto e tente de novo."
-          : (modo === "pin" || corpo?.code === "CODIGO_ERRADO") && corpo?.code !== "VALIDATION_ERROR" && corpo?.message
+          : (modo === "pin" || corpo?.code === "CODIGO_ERRADO" || corpo?.code === "ESPERE") && corpo?.code !== "VALIDATION_ERROR" && corpo?.message
             ? corpo.message
             : (RECADOS[corpo?.code] ?? "Não deu para entrar agora. Tente de novo."),
       );
