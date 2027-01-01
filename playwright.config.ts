@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { SESSAO } from "./testes/telas/comum";
 
 const PORTA = 3100;
 const endereco = `http://localhost:${PORTA}`;
@@ -13,15 +14,16 @@ const canal = process.env.CI ? {} : { channel: "msedge" };
 export default defineConfig({
   testDir: "testes/telas",
   outputDir: "test-results",
-  fullyParallel: false,
-  workers: 2,
+  fullyParallel: true,
+  workers: 4,
   timeout: 30_000,
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { baseURL: endereco, locale: "pt-BR", trace: "retain-on-failure" },
+  use: { baseURL: endereco, actionTimeout: 5_000, locale: "pt-BR", trace: "retain-on-failure" },
   projects: [
-    { name: "computador", testMatch: /computador/, use: { viewport: { width: 1440, height: 1000 }, ...canal } },
-    { name: "celular", testMatch: /celular/, use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 }, ...canal } },
+    { name: "entrar", testMatch: /entrar\.setup/, use: canal },
+    { name: "computador", testMatch: /computador/, dependencies: ["entrar"], use: { viewport: { width: 1440, height: 1000 }, storageState: SESSAO, ...canal } },
+    { name: "celular", testMatch: /celular/, dependencies: ["entrar"], use: { ...devices["Pixel 7"], viewport: { width: 390, height: 844 }, storageState: SESSAO, ...canal } },
   ],
   webServer: {
     command: "tsx scripts/limpar-teste.ts && tsx scripts/exemplo.ts && next start -p 3100",

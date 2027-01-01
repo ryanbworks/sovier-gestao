@@ -1,38 +1,42 @@
 import { expect, test } from "@playwright/test";
 import { PESSOAS } from "../../exemplos/pessoas";
-import { entrarComSenha, foto, semRolagemLateral } from "./comum";
+import { abrir, entrarComSenha, foto, semRolagemLateral } from "./comum";
 
 const [camila, renata] = PESSOAS;
 
-test("sem entrar, nada aparece", async ({ page, request }) => {
-  await page.goto("/produtos");
-  await expect(page).toHaveURL(/\/entrar$/);
-  await expect(page.getByText(camila.nome)).toHaveCount(0);
-  expect((await request.get(`/fotos/${"a".repeat(24)}/p`)).status()).toBe(401);
-});
+test.describe("aparelho novo", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
 
-test("senha na primeira vez, depois PIN, e troca de pessoa", async ({ page }) => {
-  await page.goto("/entrar");
-  await page.getByLabel("E-mail").fill(camila.email);
-  await page.getByLabel("Senha", { exact: true }).fill("senha-errada");
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "senha errados" })).toBeVisible();
+  test("sem entrar, nada aparece", async ({ page, request }) => {
+    await page.goto("/produtos");
+    await expect(page).toHaveURL(/\/entrar$/);
+    await expect(page.getByText(camila.nome)).toHaveCount(0);
+    expect((await request.get(`/fotos/${"a".repeat(24)}/p`)).status()).toBe(401);
+  });
 
-  await entrarComSenha(page);
-  await page.getByRole("button", { name: "Trocar de pessoa" }).click();
-  await expect(page.getByRole("heading", { name: "Quem está entrando?" })).toBeVisible();
-  await foto(page, "entrar-pin");
-  await page.getByRole("button", { name: renata.nome }).click();
-  await page.getByLabel(`PIN de ${renata.nome}`).fill("9999");
-  await page.keyboard.press("Enter");
-  await expect(page.getByText("PIN errado. Tente de novo.")).toBeVisible();
-  await page.getByLabel(`PIN de ${renata.nome}`).fill(renata.pin);
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("navigation").getByText(renata.nome)).toBeVisible();
+  test("senha na primeira vez, depois PIN, e troca de pessoa", async ({ page }) => {
+    await page.goto("/entrar");
+    await page.getByLabel("E-mail").fill(camila.email);
+    await page.getByLabel("Senha", { exact: true }).fill("senha-errada");
+    await page.getByRole("button", { name: "Entrar", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "senha errados" })).toBeVisible();
+
+    await entrarComSenha(page);
+    await page.getByRole("button", { name: "Trocar de pessoa" }).click();
+    await expect(page.getByRole("heading", { name: "Quem está entrando?" })).toBeVisible();
+    await foto(page, "entrar-pin");
+    await page.getByRole("button", { name: renata.nome }).click();
+    await page.getByLabel(`PIN de ${renata.nome}`).fill("9999");
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("PIN errado. Tente de novo.")).toBeVisible();
+    await page.getByLabel(`PIN de ${renata.nome}`).fill(renata.pin);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("navigation").getByText(renata.nome)).toBeVisible();
+  });
 });
 
 test("busca, filtro e código bipado", async ({ page }) => {
-  await entrarComSenha(page);
+  await abrir(page, "/produtos");
   await semRolagemLateral(page);
   await foto(page, "produtos");
   const linhas = page.getByRole("button", { name: /^(Abrir|Fechar) / });
@@ -55,7 +59,7 @@ test("busca, filtro e código bipado", async ({ page }) => {
 });
 
 test("cadastra com foto, edita e tira de linha", async ({ page }) => {
-  await entrarComSenha(page);
+  await abrir(page, "/produtos");
   await page.getByRole("link", { name: "Novo produto" }).click();
   const janela = page.getByRole("dialog");
   await janela.getByLabel("Nome da peça").fill("Saia de teste");

@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { entrarComSenha, foto, semRolagemLateral } from "./comum";
+import { abrir, foto, semRolagemLateral } from "./comum";
 
 test("consulta e cadastro pelo celular", async ({ page }) => {
-  await entrarComSenha(page);
+  await abrir(page, "/produtos");
   await semRolagemLateral(page);
   await foto(page, "cel-produtos");
 
