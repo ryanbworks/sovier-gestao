@@ -8,6 +8,13 @@
       "when": 1798763042054,
       "tag": "0000_inicio",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798764147026,
+      "tag": "0001_lotes",
+      "breakpoints": true
     }
   ]
 }

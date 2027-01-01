@@ -7,6 +7,14 @@ export function simples(texto: string) {
     .trim();
 }
 
+/** Todas as palavras da busca aparecem em algum dos textos. */
+export function combina(textos: string[], busca: string) {
+  const texto = simples(textos.join(" "));
+  return simples(busca)
+    .split(/\s+/)
+    .every((palavra) => texto.includes(palavra));
+}
+
 export function contar(n: number, um: string, varios: string) {
   return `${n} ${n === 1 ? um : varios}`;
 }

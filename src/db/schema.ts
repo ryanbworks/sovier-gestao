@@ -151,10 +151,18 @@ export const movimentos = sqliteTable(
     quantidade: integer("quantidade").notNull(),
     saldo: integer("saldo").notNull(),
     motivo: text("motivo").notNull(),
+    /** Junta o que foi registrado de uma vez só. */
+    lote: text("lote"),
+    /** Lote que este movimento desfez. */
+    desfaz: text("desfaz"),
     pessoaId: text("pessoa_id").notNull().references(() => user.id),
     criadoEm: momento("criado_em").notNull().default(agora),
   },
   (t) => [
+    // Repetir o mesmo envio, ou desfazer duas vezes, não conta de novo.
+    uniqueIndex("movimento_lote").on(t.lote, t.varianteId),
+    uniqueIndex("movimento_desfaz").on(t.desfaz, t.varianteId),
+    index("movimento_data").on(t.criadoEm),
     index("movimento_variante").on(t.varianteId, t.criadoEm),
     check("movimento_com_quantidade", sql`${t.quantidade} <> 0`),
   ],

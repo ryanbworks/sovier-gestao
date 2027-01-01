@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNull, lte, sql } from "drizzle-orm";
 import type { Banco, Transacao } from "@/db/conexao";
 import { atividades, cores, movimentos, produtos, user, variantes } from "@/db/schema";
 import { CATEGORIAS, gradeDa, porTamanho, tomDaCor } from "./catalogo";
@@ -6,7 +6,8 @@ import { reais } from "./dinheiro";
 import { eanDaVariante } from "./ean";
 import { ErroDaLoja } from "./erro";
 import { movimentar } from "./estoque";
-import { contar, simples } from "./texto";
+import { novoLote } from "./lote";
+import { combina, contar, simples } from "./texto";
 
 export type DadosDoProduto = {
   nome: string;
@@ -108,6 +109,7 @@ function criarVariante(
 
 /** Deixa cores e variantes iguais ao cadastro e dá entrada nas que são novas. */
 function montarGrade(tx: Transacao, produtoId: number, codigo: string, d: DadosDoProduto, pessoaId: string) {
+  const lote = novoLote();
   const antigas = tx.select().from(cores).where(eq(cores.produtoId, produtoId)).all();
   d.cores.forEach((nome, ordem) => {
     const antiga = antigas.find((c) => simples(c.nome) === simples(nome));
@@ -137,6 +139,7 @@ function montarGrade(tx: Transacao, produtoId: number, codigo: string, d: DadosD
           quantidade: inicial.quantidade,
           motivo: "Estoque inicial",
           pessoaId,
+          lote,
         });
       }
     }
@@ -333,19 +336,27 @@ export function listarProdutos(banco: Banco, soId?: number): Produto[] {
 export type Filtro = { busca?: string; categoria?: string; tamanho?: string; situacao?: string };
 
 export function filtrar(lista: Produto[], f: Filtro) {
-  const palavras = simples(f.busca ?? "").split(/\s+/).filter(Boolean);
   const fora = f.situacao === "fora";
   return lista.filter((p) => {
     if (p.fora !== fora) return false;
     if (f.situacao && !fora && p.situacao !== f.situacao) return false;
     if (f.categoria && p.categoria !== f.categoria) return false;
     if (f.tamanho && !p.tamanhos.some((t) => t.nome === f.tamanho && t.quantidade > 0)) return false;
-    if (!palavras.length) return true;
-    const texto = simples(
-      [p.nome, p.categoria, p.codigo, ...p.cores.map((c) => c.nome), ...p.variantes.flatMap((v) => [v.sku, v.ean])].join(" "),
+    return combina(
+      [p.nome, p.categoria, p.codigo, ...p.cores.map((c) => c.nome), ...p.variantes.flatMap((v) => [v.sku, v.ean])],
+      f.busca ?? "",
     );
-    return palavras.every((palavra) => texto.includes(palavra));
   });
+}
+
+/** Variantes no mínimo ou abaixo, das peças que estão à venda. */
+export function contarAlertas(banco: Banco) {
+  return banco
+    .select({ n: count() })
+    .from(variantes)
+    .innerJoin(produtos, eq(variantes.produtoId, produtos.id))
+    .where(and(eq(variantes.ativa, true), isNull(produtos.foraDeLinhaEm), lte(variantes.quantidade, produtos.minimo)))
+    .get()!.n;
 }
 
 export function ultimosMovimentos(banco: Banco, produtoId: number, limite = 8) {
