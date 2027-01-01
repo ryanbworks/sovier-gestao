@@ -17,9 +17,10 @@ const terminal = createInterface({ input: stdin, output: saida, terminal: true }
 
 async function perguntar(pergunta: string, confere: (r: string) => string | false, escondido = false) {
   for (;;) {
-    stdout.write(pergunta);
+    // A pergunta sai na hora. Só o que for digitado depois fica escondido.
+    const espera = terminal.question(pergunta);
     mudo = escondido;
-    const resposta = await terminal.question("");
+    const resposta = await espera;
     mudo = false;
     if (escondido) stdout.write("\n");
     const problema = confere(resposta.trim());
