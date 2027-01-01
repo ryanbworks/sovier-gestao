@@ -21,7 +21,7 @@ export function Topo() {
   }, []);
 
   return (
-    <div className="sticky top-0 z-10 hidden border-b border-linha bg-white px-6 py-2 md:flex">
+    <div className="sticky top-0 z-10 hidden border-b border-linha bg-white px-6 py-2 md:flex print:hidden">
       <form
         role="search"
         className="relative w-full max-w-130"

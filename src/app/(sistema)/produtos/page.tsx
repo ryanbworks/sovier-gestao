@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { banco } from "@/db/conexao";
+import { Avatar } from "@/componentes/Avatar";
 import { Icone } from "@/componentes/Icone";
 import { filtrar, listarProdutos } from "@/dominio/produtos";
 import { contar } from "@/dominio/texto";
 import { exigirPessoa } from "@/servidor/sessao";
-import { Avatar } from "./Avatar";
 import { Editor } from "./Editor";
 import { Filtros } from "./Filtros";
 import { Lista } from "./Lista";

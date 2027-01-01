@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { banco } from "@/db/conexao";
 import { Icone } from "@/componentes/Icone";
 import { Foto } from "@/componentes/Peca";
+import { diaEHora } from "@/dominio/data";
 import { reais } from "@/dominio/dinheiro";
 import { listarProdutos, ultimosMovimentos } from "@/dominio/produtos";
 import { contar } from "@/dominio/texto";
@@ -11,14 +12,6 @@ import { exigirPessoa } from "@/servidor/sessao";
 import { Grade } from "./Grade";
 
 export const metadata: Metadata = { title: "Peça" };
-
-const quando = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Recife",
-});
 
 export default async function PaginaDaPeca({ params }: PageProps<"/produtos/[id]">) {
   await exigirPessoa();
@@ -53,6 +46,18 @@ export default async function PaginaDaPeca({ params }: PageProps<"/produtos/[id]
           </div>
         </div>
         <Grade produto={produto} />
+        {!produto.fora && (
+          <div className="flex flex-wrap gap-2">
+            <Link href={`/estoque?peca=${id}`} className="botao botao-cheio min-h-12 flex-1">
+              <Icone nome="entra" tamanho={18} />
+              Dar entrada
+            </Link>
+            <Link href={`/estoque/etiquetas?peca=${id}`} className="botao botao-linha min-h-12 flex-1">
+              <Icone nome="etiqueta" tamanho={18} />
+              Etiquetas
+            </Link>
+          </div>
+        )}
         <section>
           <h2 className="text-[17px] font-bold">Últimas movimentações</h2>
           {!movimentos.length && <p className="pt-2 text-cinza">Nenhuma peça entrou ou saiu ainda.</p>}
@@ -63,7 +68,7 @@ export default async function PaginaDaPeca({ params }: PageProps<"/produtos/[id]
                   {m.motivo}, {m.cor} {m.tamanho}
                 </b>
                 <div className="text-sm text-cinza">
-                  {m.pessoa}, {quando.format(m.criadoEm).replace(", ", " às ")}
+                  {m.pessoa}, {diaEHora(m.criadoEm).dia} às {diaEHora(m.criadoEm).hora}
                 </div>
               </div>
               <b>{m.quantidade > 0 ? `+${m.quantidade}` : `−${-m.quantidade}`}</b>

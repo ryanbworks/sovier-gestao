@@ -17,6 +17,14 @@ const DESENHOS = {
   foto: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4M15 8.500h.01",
   camera: "M4 8h4l1.500-2.500h5L16 8h4v11H4zM12 10.500a3 3 0 1 0 0 6 3 3 0 0 0 0-6",
   voltar: "M15 5l-7 7 7 7",
+  entra: "M17 7 7 17M7 9v8h8",
+  sai: "M7 17 17 7M9 7h8v8",
+  ajuste: "M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h9M17 17h3M15 15v4",
+  relogio: "M12 5a7 7 0 1 1-6.500 4.500M5 5v4.500h4.500M12 8.500V12l2.500 2",
+  lista: "M4 5h16v14H4zM4 10h16M4 14.500h16",
+  sino: "M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10.500 20.500h3",
+  etiqueta: "M4 4h8l8 8-8 8-8-8zM8 8h.01",
+  impressora: "M7 9V4h10v5M7 16H4V9h16v7h-3M7 13h10v7H7z",
   entrega: "M3 7h11v10H3zM14 10.500h4l3 3V17h-7zM7 17v2M17.500 17v2",
 } as const;
 

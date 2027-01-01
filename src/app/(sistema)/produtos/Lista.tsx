@@ -164,10 +164,20 @@ function Detalhe({ produto: p }: { produto: Produto }) {
               Voltar para a loja
             </button>
           ) : (
-            <Link href={`/produtos?editar=${p.id}`} className="botao botao-linha">
-              <Icone nome="lapis" tamanho={18} />
-              Editar
-            </Link>
+            <>
+              <Link href={`/estoque?peca=${p.id}`} className="botao botao-linha">
+                <Icone nome="entra" tamanho={18} />
+                Dar entrada
+              </Link>
+              <Link href={`/estoque/etiquetas?peca=${p.id}`} className="botao botao-linha">
+                <Icone nome="etiqueta" tamanho={18} />
+                Imprimir etiquetas
+              </Link>
+              <Link href={`/produtos?editar=${p.id}`} className="botao botao-linha">
+                <Icone nome="lapis" tamanho={18} />
+                Editar
+              </Link>
+            </>
           )}
           <span className="ml-auto text-sm text-cinza">{contar(p.total, "peça", "peças")} na loja</span>
         </div>
