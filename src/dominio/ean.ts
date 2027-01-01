@@ -4,6 +4,8 @@ export function digito(doze: string) {
   return (10 - (soma % 10)) % 10;
 }
 
+export const ean13Valido = (ean: string) => /^\d{13}$/.test(ean) && digito(ean.slice(0, 12)) === Number(ean[12]);
+
 /**
  * Código da etiqueta de uma variante. Os que começam com 2 são reservados para
  * uso interno das lojas, então não batem com código de fabricante.
@@ -20,7 +22,7 @@ const PARIDADE = ["LLLLLL", "LLGLGG", "LLGGLG", "LLGGGL", "LGLLGG", "LGGLLG", "L
 
 /** As 95 colunas do EAN-13: 1 é barra, 0 é espaço. */
 export function barrasDoEan(ean: string) {
-  if (!/^\d{13}$/.test(ean) || digito(ean.slice(0, 12)) !== Number(ean[12])) throw new Error(`EAN inválido: ${ean}`);
+  if (!ean13Valido(ean)) throw new Error(`EAN inválido: ${ean}`);
   const n = [...ean].map(Number);
   const esquerda = n.slice(1, 7).map((d, i) => (PARIDADE[n[0]][i] === "L" ? L : G)[d]);
   const direita = n.slice(7).map((d) => R[d]);
