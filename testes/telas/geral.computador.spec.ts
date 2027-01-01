@@ -111,7 +111,10 @@ test("o toque que acorda o aparelho não escapa do bloqueio", async ({ browser }
   const page = await c.newPage();
   await entrarComSenha(page, PESSOAS[1]);
   await page.clock.install();
+  // A contagem só começa um instante depois dos botões. Saltar antes disso faria a tela nascer já na hora nova.
+  await page.evaluate(() => localStorage.removeItem("sovier-uso"));
   await abrir(page, "/relatorios");
+  await page.waitForFunction(() => localStorage.getItem("sovier-uso"));
   // O relógio pula, mas nenhum temporizador roda, como em um computador que dormiu.
   await page.clock.setSystemTime(Date.now() + 60 * 60 * 1000);
   await page.mouse.click(800, 120);
