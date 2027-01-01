@@ -17,6 +17,9 @@ Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Pro
 
 Se a versão nova não abrir, `publicar.sh` volta sozinho para a anterior. As três últimas ficam guardadas.
 
+Quem está com a tela aberta pode continuar: a página recarrega sozinha quando precisa, sem perder a venda. Isso depende de
+`/etc/sovier/chave-das-telas`, que nasce na primeira publicação e é a mesma em todas as versões.
+
 ## Backup
 
 | O que | Quando | Onde |

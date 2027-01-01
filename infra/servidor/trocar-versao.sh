@@ -3,6 +3,7 @@
 set -euo pipefail
 VERSAO="$1"
 DESTINO="/opt/sovier/versoes/$VERSAO"
+CHAVE=/etc/sovier/chave-das-telas
 cd /opt/sovier
 
 if [ "$(readlink -f atual 2>/dev/null)" = "$DESTINO" ]; then
@@ -10,6 +11,7 @@ if [ "$(readlink -f atual 2>/dev/null)" = "$DESTINO" ]; then
   echo "Essa versão já está no ar."
   exit
 fi
+[ -s "$CHAVE" ] || (umask 077 && openssl rand -base64 32 >"$CHAVE")
 rm -rf "$DESTINO"
 mv chegando "$DESTINO"
 # Versão que não montou ou não abriu não fica ocupando lugar.
@@ -18,6 +20,9 @@ como_sovier() { runuser -u sovier -- env HOME=/home/sovier NEXT_TELEMETRY_DISABL
 (
   cd "$DESTINO"
   como_sovier npm ci --no-audit --no-fund --loglevel=error
+  # Com a mesma chave em todas as versões, a tela que estava aberta antes da troca continua sendo atendida.
+  NEXT_SERVER_ACTIONS_ENCRYPTION_KEY="$(cat "$CHAVE")"
+  export NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
   como_sovier npm run -s build
   como_sovier npm prune --omit=dev --no-audit --no-fund --loglevel=error
 )

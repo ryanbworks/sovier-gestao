@@ -12,4 +12,6 @@ VERSAO="$(git show -s --format=%cd --date=format:%Y%m%d%H%M%S HEAD)-$(git rev-pa
 no_container rm -rf /opt/sovier/chegando
 no_container install -d -o sovier -g sovier /opt/sovier/chegando
 git archive HEAD | no_container runuser -u sovier -- tar -C /opt/sovier/chegando -xf -
+# O roteiro da troca vai junto, para ser sempre o desta versão.
+no_container tee /root/infra/trocar-versao.sh <"$AQUI/servidor/trocar-versao.sh" >/dev/null
 no_container bash /root/infra/trocar-versao.sh "$VERSAO"
