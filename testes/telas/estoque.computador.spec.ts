@@ -97,6 +97,8 @@ test("filtrar enquanto a aba abre não cancela a troca", async ({ page }) => {
   await page.getByLabel("Filtrar lista").fill("magenta");
   await expect(alertas).toHaveAttribute("aria-current", "true");
   await expect(page).toHaveURL(/aba=alertas/);
+  // A aba nova abre inteira, com a busca limpa.
+  await expect(page.getByLabel("Filtrar lista")).toHaveValue("");
 });
 
 test("sem conexão, repetir não conta duas vezes", async ({ page }) => {

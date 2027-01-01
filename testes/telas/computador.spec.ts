@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { PESSOAS } from "../../exemplos/pessoas";
-import { abrir, entrarComSenha, foto, semRolagemLateral } from "./comum";
+import { abrir, entrarComSenha, foto, ligar, semRolagemLateral } from "./comum";
 
 const [camila, renata] = PESSOAS;
 
@@ -24,6 +24,7 @@ test.describe("aparelho novo", () => {
     await entrarComSenha(page);
     await page.getByRole("button", { name: "Trocar de pessoa" }).click();
     await expect(page.getByRole("heading", { name: "Quem está entrando?" })).toBeVisible();
+    await ligar(page);
     await foto(page, "entrar-pin");
     await page.getByRole("button", { name: renata.nome }).click();
     await page.getByLabel(`PIN de ${renata.nome}`).fill("9999");
