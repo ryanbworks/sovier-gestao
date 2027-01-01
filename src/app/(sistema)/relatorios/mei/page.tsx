@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { banco } from "@/db/conexao";
+import { Copiar } from "@/componentes/Copiar";
 import { Icone } from "@/componentes/Icone";
 import { Numeros } from "@/componentes/Numeros";
 import { nomeDoMes } from "@/dominio/data";
@@ -9,7 +10,6 @@ import { paraCampo, reais } from "@/dominio/dinheiro";
 import { anosDoMei, verMei, type Mei, type MesDoMei } from "@/dominio/mei";
 import { exigirPessoa } from "@/servidor/sessao";
 import { Cabecalho } from "../Cabecalho";
-import { Copiar } from "./Copiar";
 import { PorFora } from "./PorFora";
 
 export const metadata: Metadata = { title: "MEI" };
@@ -112,7 +112,7 @@ export default async function PaginaDoMei({ searchParams }: PageProps<"/relatori
           </p>
           <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-3">
             <span className="titulo text-[28px]">{reais(m.total)}</span>
-            {!m.corrente && <Copiar valor={paraCampo(m.total)} />}
+            {!m.corrente && <Copiar texto={paraCampo(m.total)} nome="Copiar valor" feito={`${paraCampo(m.total)} copiado`} />}
           </div>
         </section>
       </div>

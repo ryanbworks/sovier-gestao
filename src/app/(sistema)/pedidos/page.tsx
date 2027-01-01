@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { banco } from "@/db/conexao";
+import { Copiar } from "@/componentes/Copiar";
 import { Busca } from "@/componentes/Busca";
 import { Icone } from "@/componentes/Icone";
 import { Foto } from "@/componentes/Peca";
@@ -11,7 +12,7 @@ import { linkDoWhatsApp, numeroDoWhatsApp } from "@/dominio/mensagem";
 import { ETAPAS, filtrarPedidos, listarPedidos, mensagemDoPedido, nomeDaEtapa, pendentes, podeCancelar, proximoPasso, type Etapa, type Pedido } from "@/dominio/pedidos";
 import { contar } from "@/dominio/texto";
 import { exigirPessoa } from "@/servidor/sessao";
-import { Avancar, Cancelar, Copiar } from "./Passos";
+import { Avancar, Cancelar } from "./Passos";
 
 export const metadata: Metadata = { title: "Pedidos" };
 
@@ -222,7 +223,7 @@ function Detalhe({ pedido: p, volta, cancelavel }: { pedido: Pedido; volta: stri
           <h3 className="text-sm font-semibold text-cinza">Mensagem para o WhatsApp</h3>
           <p className="rounded-2xl bg-areia px-4 py-3.5 select-text">{mensagem}</p>
           <div className="flex flex-wrap gap-2">
-            <Copiar texto={mensagem} />
+            <Copiar texto={mensagem} nome="Copiar mensagem" feito="Mensagem copiada" />
             {numeroDoWhatsApp(p.cliente) && (
               <a href={linkDoWhatsApp(p.cliente, mensagem)} target="_blank" rel="noreferrer" className="botao botao-linha">
                 <Icone nome="conversa" tamanho={18} />

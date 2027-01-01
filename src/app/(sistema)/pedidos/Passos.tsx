@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useAviso } from "@/componentes/Avisos";
 import { useEnviar } from "@/componentes/enviar";
-import { Icone } from "@/componentes/Icone";
 import { reais } from "@/dominio/dinheiro";
 import type { Passo } from "@/dominio/pedidos";
 import { avancarPedido, cancelar, desfazerCancelamento, voltarPedido } from "./acoes";
@@ -98,25 +97,5 @@ export function Cancelar({ id, total }: { id: number; total: number }) {
         </button>
       </div>
     </div>
-  );
-}
-
-export function Copiar({ texto }: { texto: string }) {
-  const avisar = useAviso();
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        // Fora de https o navegador não oferece a área de transferência.
-        void (navigator.clipboard?.writeText(texto) ?? Promise.reject()).then(
-          () => avisar({ texto: "Mensagem copiada" }),
-          () => avisar({ texto: "Não deu para copiar. Selecione o texto.", erro: true }),
-        )
-      }
-      className="botao botao-linha"
-    >
-      <Icone nome="copia" tamanho={18} />
-      Copiar mensagem
-    </button>
   );
 }
