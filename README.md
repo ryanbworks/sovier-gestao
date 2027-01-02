@@ -39,6 +39,7 @@ A loja não tinha controle de estoque. Para responder "tem no tamanho dela?", er
 | O preço muda com a venda aberta | O servidor refaz a conta e para se o total for outro | [vendas.ts](src/dominio/vendas.ts) |
 | O backup existe, mas não funciona | Todo dia o servidor restaura a cópia e compara com o sistema | [sovier-conferir](infra/servidor/sovier-conferir) |
 | A versão nova não abre | A anterior volta sozinha | [trocar-versao.sh](infra/servidor/trocar-versao.sh) |
+| Quem lança não está na loja | A máquina busca a versão nova, confere a assinatura e troca quando ninguém está usando | [sovier-atualizar](infra/servidor/sovier-atualizar) |
 
 As outras, com o motivo de cada uma, estão em [docs/DECISOES.md](docs/DECISOES.md).
 
