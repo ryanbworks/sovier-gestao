@@ -44,6 +44,51 @@ test("entrada com etiquetas que o leitor lê, e desfazer", async ({ page }) => {
   await page.getByLabel("Etiquetas de P Verde").fill("30");
   expect(await paginas(page)).toBe(2);
 
+  await page.getByLabel("Papel").selectOption("cartao");
+  const verso = page.getByRole("group", { name: "Prévia" }).locator("[data-etiqueta]").first();
+  const codigo = await verso.getByRole("img").getAttribute("aria-label");
+  const lidos = await readBarcodes(new Uint8Array(await verso.screenshot()), { formats: ["EAN13"] });
+  expect(lidos.map((l) => `Código de barras ${l.text}`), "cartão").toEqual([codigo]);
+  await expect(verso.getByText(/^\d+ x/), "sem escolher, o campo fica em branco").toHaveCount(0);
+  await page.getByLabel("Parcelado").selectOption("3");
+  const [, reais, centavos] = (await verso.innerText()).match(/À vista\s*R\$\s*([\d.]+),(\d\d)/)!;
+  const cada = Math.floor(Number(reais.replace(".", "") + centavos) / 3);
+  await expect(verso).toContainText(new RegExp(`3 x R\\$\\s${Math.floor(cada / 100)},${String(cada % 100).padStart(2, "0")}`));
+  await foto(page, "etiquetas-cartao");
+  // 37 etiquetas: quatro folhas de frente e quatro de verso.
+  if (process.env.FOTOS) await page.pdf({ preferCSSPageSize: true, path: `${process.env.FOTOS}/cartao.pdf` });
+  expect(await paginas(page), "cartão").toBe(8);
+  await page.emulateMedia({ media: "print" });
+  // Nada sai do cartão, nem o valor encosta no nome do campo.
+  const vazou = await page.locator("[data-folha] [data-etiqueta]").evaluateAll((cartoes) =>
+    cartoes.flatMap((c) => {
+      const limite = c.getBoundingClientRect();
+      return [...c.querySelectorAll("span, b, div, svg")]
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          const antes = e.previousElementSibling?.getBoundingClientRect();
+          const encosta = e.parentElement!.matches(".border-b-\\[0\\.2mm\\]") && antes && r.left < antes.right;
+          return encosta || r.left < limite.left - 0.5 || r.right > limite.right + 0.5 || r.top < limite.top - 0.5 || r.bottom > limite.bottom + 0.5;
+        })
+        .map((e) => e.textContent);
+    }),
+  );
+  expect(vazou).toEqual([]);
+  // Virando a folha, cada frente cai exatamente atrás do seu verso.
+  const lugares = await page.locator("[data-folha]").evaluateAll((folhas) =>
+    folhas.map((f) => {
+      const p = f.getBoundingClientRect();
+      const verso = !!f.querySelector("[data-lado=verso]");
+      return [...f.querySelectorAll("[data-lado]")].map((e) => {
+        const r = e.getBoundingClientRect();
+        return `${Math.round(verso ? r.left - p.left : p.right - r.right)},${Math.round(r.top - p.top)}`;
+      }).sort();
+    }),
+  );
+  expect(lugares).toHaveLength(8);
+  for (let i = 0; i < 8; i += 2) expect(lugares[i]).toEqual(lugares[i + 1]);
+  await page.emulateMedia({ media: null });
+
   await page.getByRole("button", { name: "Desfazer" }).click();
   await expect(page.getByText("Registro desfeito")).toBeVisible();
   await page.getByRole("link", { name: "Estoque", exact: true }).click();

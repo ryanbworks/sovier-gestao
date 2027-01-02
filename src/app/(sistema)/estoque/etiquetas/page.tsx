@@ -3,6 +3,7 @@ import Link from "next/link";
 import { banco } from "@/db/conexao";
 import { Icone } from "@/componentes/Icone";
 import { pecasDoLote } from "@/dominio/estoque";
+import { verLoja } from "@/dominio/loja";
 import { listarProdutos } from "@/dominio/produtos";
 import { exigirPessoa } from "@/servidor/sessao";
 import { Etiquetas } from "./Etiquetas";
@@ -30,6 +31,8 @@ export default async function PaginaDeEtiquetas({ searchParams }: PageProps<"/es
       })),
     );
 
+  const { instagram, whatsapp } = verLoja(banco());
+
   return (
     <main className="mx-auto w-full max-w-310 max-md:px-4 max-md:pt-2 max-md:pb-6 md:px-8 md:pt-5 md:pb-12 print:max-w-none print:p-0">
       <Link href="/estoque" className="botao botao-limpo -ml-3 gap-2 pr-3.5 pl-2 print:hidden">
@@ -37,7 +40,7 @@ export default async function PaginaDeEtiquetas({ searchParams }: PageProps<"/es
         Estoque
       </Link>
       {itens.length ? (
-        <Etiquetas itens={itens} />
+        <Etiquetas itens={itens} contato={{ instagram, whatsapp }} />
       ) : (
         <div className="grid justify-items-center gap-3 py-14 text-center">
           <h1 className="text-[17px] font-bold">Não achei essas peças</h1>
