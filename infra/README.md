@@ -1,6 +1,6 @@
 # Servidor do Sovier Gestão
 
-O sistema roda em um container próprio no Proxmox. Os endereços da rede ficam em `infra/config.env`, que não vai
+O sistema roda em uma máquina Linux só dele: hoje, um container no Proxmox. Os endereços da rede ficam em `infra/config.env`, que não vai
 para o GitHub. O modelo é [config.example.env](config.example.env).
 
 Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Proxmox. Nos exemplos, o container é o 117.
@@ -9,7 +9,10 @@ Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Pro
 
 | Quero | Comando |
 |---|---|
-| Publicar o último commit | `./infra/publicar.sh` (uns 4 minutos; o sistema segue no ar e para só alguns segundos na troca) |
+| Lançar uma versão | `./infra/lancar.sh 1.1.0 "O que mudou"` (a loja baixa e instala sozinha) |
+| Instalar já a versão lançada | Configurações, Atualizações, ou `pct exec 117 -- /usr/local/bin/sovier-atualizar agora` |
+| Ver o que a atualização fez | `pct exec 117 -- journalctl -u sovier-atualizar -n 50` |
+| Publicar o último commit sem lançar | `./infra/publicar.sh` (uns 4 minutos; o sistema segue no ar e para só alguns segundos na troca) |
 | Pegar o link da primeira pessoa (sistema vazio), ou resetar o acesso se ninguém conseguir entrar. Mostra um link para ela criar a senha e o PIN (no dia a dia, use Configurações) | `pct exec 117 -- /usr/local/bin/sovier-pessoa` |
 | Ver se o backup está bom | `pct exec 117 -- cat /backup/conferencia.txt` |
 | Conferir o backup agora | `pct exec 117 -- systemctl start sovier-conferir` |
@@ -17,10 +20,29 @@ Os comandos `infra/*.sh` rodam no PC (Git Bash). Os outros rodam no shell do Pro
 | Ver quem tentou entrar e não conseguiu | `pct exec 117 -- journalctl -u sovier -g 'Entrada recusada' -n 50` |
 | Atualizar os programas do container | `./infra/configurar.sh` (pode rodar de novo sem medo) |
 
-Se a versão nova não abrir, `publicar.sh` volta sozinho para a anterior. As três últimas ficam guardadas.
+Se a versão nova não abrir, a anterior volta sozinha. As três últimas ficam guardadas.
 
 Quem está com a tela aberta pode continuar: a página recarrega sozinha quando precisa, sem perder a venda. Isso depende de
 `/etc/sovier/chave-das-telas`, que nasce na primeira publicação e é a mesma em todas as versões.
+
+## Atualização automática
+
+1. `lancar.sh` marca a versão, envia para o GitHub e espera a conferência passar. Só então assina o pacote e lança.
+2. A cada 10 minutos a máquina da loja procura versão nova, confere a assinatura e monta, com o sistema no ar.
+3. Depois de 15 minutos sem ninguém usar, ela troca. O sistema para por alguns segundos.
+4. Se a nova não abrir, volta a anterior, com o banco de antes da troca, e espera a próxima versão. Quem usa vê isso em Configurações, Atualizações.
+
+O texto das novidades aparece para quem usa a loja. Mudança em `infra/servidor` também entra sozinha.
+
+**A chave de lançamento** fica em `~/.sovier/lancamento.pem`, fora do projeto. Guarde uma cópia em lugar seguro: quem tem a
+chave pode instalar qualquer coisa na loja. Se ela se perder, crie outra e rode `./infra/configurar.sh` uma vez.
+
+```bash
+mkdir -p ~/.sovier && openssl genpkey -algorithm ed25519 -out ~/.sovier/lancamento.pem
+openssl pkey -in ~/.sovier/lancamento.pem -pubout -out infra/servidor/lancamento.pub
+```
+
+A simulação de versões boas, com defeito e adulteradas roda com `bash testes/infra/atualizador.sh`.
 
 ## Segurança
 

@@ -28,7 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run checar
-      - run: shellcheck -x -P infra infra/*.sh infra/servidor/*.sh infra/servidor/sovier-{fotos,conferir,restaurar,pessoa,trava}
+      - run: shellcheck -x -P infra infra/*.sh infra/servidor/*.sh infra/servidor/sovier-{fotos,conferir,restaurar,pessoa,trava,atualizar} testes/infra/atualizador.sh
+      - name: Atualização automática
+        run: bash testes/infra/atualizador.sh
 
   telas:
     name: Telas no navegador

@@ -1,0 +1,9 @@
+[Unit]
+Description=Procura versão nova do Sovier Gestão
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=10min
+
+[Install]
+WantedBy=timers.target

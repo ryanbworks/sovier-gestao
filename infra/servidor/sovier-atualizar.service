@@ -1,0 +1,9 @@
+[Unit]
+Description=Atualiza o Sovier Gestão
+After=network-online.target sovier.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/sovier-atualizar
+TimeoutStartSec=1h

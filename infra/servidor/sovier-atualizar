@@ -1,0 +1,116 @@
+#!/bin/bash
+# Procura versão nova, confere a assinatura, monta e põe no ar quando ninguém está usando.
+# Roda sozinho (sovier-atualizar.timer) e quando alguém pede em Configurações. Na mão: sovier-atualizar agora
+set -euo pipefail
+export LC_ALL=C
+# shellcheck source=/dev/null
+source /etc/sovier/atualizacao.env # LANCAMENTOS, ENDERECO e TUNEL
+export LANCAMENTOS
+BASE=/var/lib/sovier-atualizacao
+DADOS=/var/lib/sovier
+CALMA=15 # minutos sem ninguém usar
+install -d -m 755 "$BASE"
+
+exec 9>/run/sovier-atualizar.lock
+flock -w 1800 9 || { echo "Já tem uma atualização andando."; exit 0; }
+
+AGORA=""
+if [ "${1:-}" = agora ] || [ -e "$DADOS/atualizar-agora" ]; then
+  AGORA=sim
+  rm -rf "$DADOS/atualizar-agora"
+fi
+
+PASTA="$(mktemp -d)"
+trap 'rm -rf "$PASTA"' EXIT
+versao=""
+# O que a tela de Configurações mostra.
+situacao() {
+  printf '{"situacao":"%s","versao":"%s","em":%s}\n' "$1" "$versao" "$(date +%s)" >"$BASE/estado.novo"
+  chmod 644 "$BASE/estado.novo"
+  mv "$BASE/estado.novo" "$BASE/estado.json"
+}
+[ -z "$AGORA" ] || situacao procurando
+ler() { node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))[process.argv[2]] ?? ""' "$PASTA/versao.json" "$1"; }
+
+for arquivo in versao.json versao.json.sig; do
+  curl -fsSL --max-time 60 -o "$PASTA/$arquivo" "$LANCAMENTOS/latest/download/$arquivo" 2>/dev/null ||
+    { situacao sem-resposta; echo "Sem resposta do endereço das versões. Tento de novo depois."; exit 0; }
+done
+# Só entra o que foi assinado com a chave de quem cuida do sistema. Invadir o GitHub não basta.
+openssl pkeyutl -verify -pubin -inkey /etc/sovier/lancamento.pub -rawin -in "$PASTA/versao.json" -sigfile "$PASTA/versao.json.sig" >/dev/null 2>&1 ||
+  { situacao recusada; echo "A assinatura da versão não confere. Nada mudou." >&2; exit 1; }
+versao="$(ler versao)"
+nome="$(ler nome)"
+soma="$(ler sha256)"
+[[ "$versao" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$nome" =~ ^[0-9]{14}-[0-9a-f]{7,40}$ && "$soma" =~ ^[0-9a-f]{64}$ ]] ||
+  { versao=""; situacao recusada; echo "O arquivo da versão veio incompleto. Nada mudou." >&2; exit 1; }
+
+# O nome começa com a data, então uma versão antiga nunca entra no lugar de uma nova.
+atual="$(basename "$(readlink /opt/sovier/atual || true)")"
+if [[ ! "$nome" > "$atual" ]]; then
+  versao=""
+  situacao em-dia
+  exit 0
+fi
+
+# Três tentativas sem montar, ou uma que não abriu: espera a próxima versão ou alguém pedir.
+FALHAS="$BASE/falhas-$nome"
+[ -z "$AGORA" ] || rm -f "$FALHAS"
+falhas="$(cat "$FALHAS" 2>/dev/null || echo 0)"
+[ "$falhas" -lt 3 ] || { situacao falhou; exit 0; }
+falhou() {
+  echo "$1" >"$FALHAS"
+  situacao falhou
+  echo "$2" >&2
+  exit 1
+}
+# Disco cheio ou qualquer outro imprevisto também conta como falha, e a tela não fica esperando para sempre.
+trap 'falhou $((falhas + 1)) "A atualização parou no meio."' ERR
+
+INFRA="$BASE/infra-$nome"
+if [ ! -f "/opt/sovier/versoes/$nome/.montada" ] || [ ! -d "$INFRA" ]; then
+  situacao baixando
+  curl -fsSL --max-time 900 -o "$PASTA/sovier.tar.gz" "$LANCAMENTOS/download/v$versao/sovier-$versao.tar.gz" ||
+    falhou $((falhas + 1)) "Não consegui baixar a versão $versao."
+  echo "$soma  $PASTA/sovier.tar.gz" | sha256sum -c --quiet || falhou $((falhas + 1)) "O arquivo da versão $versao chegou estragado."
+
+  # Os roteiros que rodam como administrador saem do arquivo conferido, e não da pasta do sistema.
+  rm -rf "$BASE"/infra-*
+  install -d -m 700 "$INFRA"
+  tar -xzf "$PASTA/sovier.tar.gz" -C "$INFRA" --no-same-owner --strip-components=2 infra/servidor
+  CHEGANDO="/opt/sovier/baixada-$nome"
+  rm -rf /opt/sovier/baixada-*
+  install -d -o sovier -g sovier "$CHEGANDO"
+  runuser -u sovier -- tar -C "$CHEGANDO" -xzf - <"$PASTA/sovier.tar.gz"
+  # Vai junto com a versão, para a tela contar o que mudou.
+  install -o sovier -g sovier -m 644 "$PASTA/versao.json" "$CHEGANDO/versao.json"
+  bash "$INFRA/trocar-versao.sh" montar "$nome" "$CHEGANDO" || falhou $((falhas + 1)) "A versão $versao não montou."
+fi
+
+install -m 644 "$PASTA/versao.json" "$BASE/proxima.json"
+if [ -z "$AGORA" ] && [ -n "$(find "$DADOS/em-uso" -mmin "-$CALMA" 2>/dev/null)" ]; then
+  situacao pronta
+  echo "A versão $versao está pronta. Troco quando ninguém estiver usando."
+  exit 0
+fi
+
+situacao trocando
+# A versão nova também pode trazer mudança nos serviços da máquina.
+MUDOU_A_MAQUINA=""
+voltar_a_maquina() {
+  if [ -z "$MUDOU_A_MAQUINA" ] || [ ! -f /root/infra/instalar.sh ]; then return; fi
+  SEM_PACOTES=sim bash /root/infra/instalar.sh "$ENDERECO" "$TUNEL" || true
+  systemctl restart sovier || true
+}
+if ! diff -rq "$INFRA" /root/infra >/dev/null 2>&1; then
+  MUDOU_A_MAQUINA=sim
+  bash "$INFRA/instalar.sh" "$ENDERECO" "$TUNEL" || { voltar_a_maquina; falhou $((falhas + 1)) "A preparação da máquina falhou."; }
+fi
+bash "$INFRA/trocar-versao.sh" trocar "$nome" || { voltar_a_maquina; falhou 3 "A versão $versao não abriu. O sistema voltou para a anterior."; }
+if [ -n "$MUDOU_A_MAQUINA" ]; then
+  rm -rf /root/infra
+  cp -r "$INFRA" /root/infra
+fi
+rm -rf "$BASE"/infra-* "$BASE"/falhas-* "$BASE/proxima.json"
+versao=""
+situacao em-dia

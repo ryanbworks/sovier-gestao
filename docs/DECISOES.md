@@ -50,6 +50,9 @@ O que foi decidido e por quê. O código das regras está em [src/dominio](../sr
 - **O servidor começa vazio.** As peças e os acessos de exemplo nunca entram no sistema da loja.
 - **O backup é conferido todo dia.** O servidor restaura a cópia sozinho e compara com o sistema.
 - **Atualizar o sistema não atrapalha quem está vendendo.** A venda pela metade e a recém-concluída ficam guardadas na aba do navegador até ela sair da tela ou trocar de pessoa.
-- **Versão com defeito não derruba a loja.** Se a nova não abrir, a anterior volta sozinha.
+- **A loja busca a atualização; ninguém entra na máquina dela.** A cada 10 minutos ela pergunta ao GitHub se há versão nova. Funciona em qualquer máquina Linux com internet, sem abrir porta nenhuma.
+- **Só entra versão assinada.** O repositório é público e a máquina roda o que baixa. A chave que assina fica só com quem lança, então invadir o GitHub não basta para chegar na loja.
+- **A troca espera a loja parar.** A versão é montada com o sistema no ar e só entra depois de 15 minutos sem ninguém usar, ou quando alguém pede em Configurações.
+- **Versão com defeito não derruba a loja.** Se a nova não abrir, a anterior volta sozinha, com o banco e os serviços como estavam, e a mesma versão não é tentada de novo.
 - **O leitor da câmera fica no próprio sistema**, sem depender de site de fora. No celular, a câmera só abre em endereço https.
 - **Foto original guardada**; as telas usam cópias menores em WebP.

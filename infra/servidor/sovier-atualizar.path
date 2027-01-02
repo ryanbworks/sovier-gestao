@@ -1,0 +1,8 @@
+[Unit]
+Description=Atualiza o Sovier Gestão quando alguém pede em Configurações
+
+[Path]
+PathExists=/var/lib/sovier/atualizar-agora
+
+[Install]
+WantedBy=paths.target
