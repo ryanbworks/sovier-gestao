@@ -5,9 +5,11 @@ import { Avatar } from "@/componentes/Avatar";
 import { Icone, type NomeIcone } from "@/componentes/Icone";
 import { quando } from "@/dominio/data";
 import { verLoja } from "@/dominio/loja";
+import { verAtualizacao } from "@/servidor/atualizacao";
 import { temCodigo } from "@/servidor/codigo";
 import { DIAS_DO_CONVITE, listarPessoas } from "@/servidor/pessoas";
 import { exigirPessoa } from "@/servidor/sessao";
+import { Atualizacoes } from "./Atualizacoes";
 import { Codigo } from "./Codigo";
 import { DadosDaLoja, Interruptor, Minimo } from "./Loja";
 import { Pessoas } from "./Pessoas";
@@ -19,6 +21,7 @@ const SECOES: { chave: string; nome: string; curto: string; icone: NomeIcone }[]
   { chave: "pessoas", nome: "Usuários e permissões", curto: "Pessoas", icone: "pessoa" },
   { chave: "estoque", nome: "Estoque", curto: "Estoque", icone: "cubo" },
   { chave: "seguranca", nome: "Segurança", curto: "Segurança", icone: "escudo" },
+  { chave: "atualizacoes", nome: "Atualizações", curto: "Atualizações", icone: "atualizar" },
 ];
 
 export default async function Configuracoes({ searchParams }: PageProps<"/configuracoes">) {
@@ -79,6 +82,8 @@ export default async function Configuracoes({ searchParams }: PageProps<"/config
             <Minimo atual={loja.minimo} />
           </section>
         )}
+
+        {secao === "atualizacoes" && <Atualizacoes dados={verAtualizacao()} />}
 
         {secao === "seguranca" && (
           <section>

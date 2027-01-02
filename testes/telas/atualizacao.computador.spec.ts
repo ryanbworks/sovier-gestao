@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { abrir, ligar } from "./comum";
 
@@ -79,4 +80,28 @@ test("tela de antes de uma atualização diz o que fazer", async ({ page }) => {
   await page.reload();
   await ligar(page);
   await expect(itens(page)).toHaveCount(1);
+});
+
+test("Configurações mostra a versão pronta e deixa pedir na hora", async ({ page }) => {
+  const pasta = "dados-teste/atualizacao";
+  const estado = (situacao: string, versao = "") => fs.writeFileSync(`${pasta}/estado.json`, JSON.stringify({ situacao, versao, em: Date.now() / 1000 }));
+  const tela = page.getByRole("main");
+  await abrir(page, "/configuracoes?secao=atualizacoes");
+  await expect(tela.getByRole("status")).toContainText("Atualização automática desligada");
+
+  fs.mkdirSync(pasta, { recursive: true });
+  estado("pronta", "9.9.9");
+  fs.writeFileSync(`${pasta}/proxima.json`, JSON.stringify({ versao: "9.9.9", novidades: ["Etiqueta nova"] }));
+  await abrir(page, "/configuracoes?secao=atualizacoes");
+  await expect(tela.getByRole("status")).toContainText("A versão 9.9.9 está pronta");
+  await expect(tela.getByText("Etiqueta nova")).toBeVisible();
+  await tela.getByRole("button", { name: "Atualizar agora" }).click();
+  await expect(tela.getByRole("status")).toContainText("Procurando versão nova");
+
+  // O atualizador roda fora do sistema: apaga o pedido, troca a versão e avisa. A tela percebe sozinha.
+  fs.rmSync("dados-teste/atualizar-agora");
+  estado("em-dia");
+  await expect(tela.getByRole("status")).toContainText("O sistema está em dia", { timeout: 12_000 });
+  expect(fs.existsSync("dados-teste/em-uso")).toBe(true);
+  fs.rmSync(pasta, { recursive: true });
 });

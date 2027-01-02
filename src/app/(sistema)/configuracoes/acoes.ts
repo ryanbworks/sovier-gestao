@@ -6,6 +6,7 @@ import { banco } from "@/db/conexao";
 import { ErroDaLoja } from "@/dominio/erro";
 import { salvarLoja } from "@/dominio/loja";
 import { tentar } from "@/servidor/acao";
+import { pedirAtualizacao } from "@/servidor/atualizacao";
 import { conferirCodigo, desligarCodigo, prepararCodigo, RECADO_DO_CODIGO, temCodigo } from "@/servidor/codigo";
 import { cadastrarPessoa, mudarAcesso, resetarAcesso, trocarAcesso } from "@/servidor/pessoas";
 import { acharAparelho, conferirPin, COOKIE_DO_APARELHO } from "@/servidor/pin";
@@ -31,6 +32,14 @@ async function confirmar(pessoaId: string, pin: string) {
 export async function salvarConfiguracao(mudanca: z.infer<typeof Loja>) {
   return tentar((quem) => {
     salvarLoja(banco(), Loja.parse(mudanca), quem.id);
+    return {};
+  });
+}
+
+/** Qualquer pessoa pode pedir: só entra versão assinada por quem cuida do sistema. */
+export async function atualizarAgora() {
+  return tentar(() => {
+    pedirAtualizacao();
     return {};
   });
 }

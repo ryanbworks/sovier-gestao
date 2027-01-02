@@ -38,6 +38,7 @@ const DESENHOS = {
   loja: "M5 10v10h14V10M4 10l1.500-6h13L20 10zM10 20v-5h4v5",
   escudo: "M12 4l7 2.500V12q0 6-7 8-7-2-7-8V6.500zM9 12l2 2 4-4",
   entrega: "M3 7h11v10H3zM14 10.500h4l3 3V17h-7zM7 17v2M17.500 17v2",
+  atualizar: "M19 12a7 7 0 0 1-12 4.900M5 12a7 7 0 0 1 12-4.900M17 3.500v3.600h-3.600M7 20.500v-3.600h3.600",
 } as const;
 
 export type NomeIcone = keyof typeof DESENHOS;

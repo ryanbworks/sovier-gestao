@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { and, asc, eq } from "drizzle-orm";
 import { banco } from "@/db/conexao";
 import { pins, user } from "@/db/schema";
+import { marcarUso } from "./atualizacao";
 import { auth } from "./auth";
 import { acharAparelho, COOKIE_DO_APARELHO } from "./pin";
 
@@ -20,6 +21,7 @@ export const pessoaAtual = cache(async () => {
 export async function exigirPessoa() {
   const pessoa = await pessoaAtual();
   if (!pessoa) redirect("/entrar");
+  marcarUso();
   return pessoa;
 }
 

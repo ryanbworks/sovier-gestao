@@ -5,6 +5,7 @@ const PORTA = 3100;
 const endereco = `http://localhost:${PORTA}`;
 const ambiente = {
   DADOS_DIR: "./dados-teste",
+  ATUALIZACAO_DIR: "./dados-teste/atualizacao",
   BETTER_AUTH_SECRET: "chave-so-dos-testes-0123456789abcdef",
   BETTER_AUTH_URL: endereco,
 };
